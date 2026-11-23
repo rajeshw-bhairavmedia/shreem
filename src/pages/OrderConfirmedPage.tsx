@@ -1,6 +1,7 @@
 import { CheckCircle2 } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { site } from '../config/site'
+import { supabaseEnabled } from '../lib/supabase'
 import { openWhatsApp } from '../lib/utils'
 
 export default function OrderConfirmedPage() {
@@ -23,6 +24,11 @@ export default function OrderConfirmedPage() {
         <Link to="/collections" className="btn-primary">
           Continue Shopping
         </Link>
+        {supabaseEnabled && (
+          <Link to={orderNumber ? `/account/orders/${orderNumber}` : '/account/orders'} className="btn-outline">
+            View my orders
+          </Link>
+        )}
         <button
           onClick={() => openWhatsApp(`Hi! I have a question about my order ${orderNumber ?? ''}.`)}
           className="btn-outline"

@@ -61,6 +61,18 @@ export async function sendEmail(to: string, subject: string, html: string) {
   if (!res.ok) throw new Error(`Resend error ${res.status}: ${await res.text()}`)
 }
 
+/** Sign-in / sign-up verification code email. */
+export function otpEmailHtml(code: string, minutes: number) {
+  return `
+    <div style="font-family:Arial,sans-serif;font-size:14px;color:#111;max-width:480px">
+      <p style="font-size:22px;font-weight:900;letter-spacing:-0.5px;margin:0 0 16px">SHREEM</p>
+      <p>Use this code to sign in to your Shreem Lifestyle account:</p>
+      <p style="font-size:32px;font-weight:bold;letter-spacing:8px;margin:20px 0;font-family:'Courier New',monospace">${escape(code)}</p>
+      <p>The code expires in ${minutes} minutes and can be used once.</p>
+      <p style="color:#6e6a63;font-size:12px">If you didn't try to sign in, you can ignore this email. Never share this code with anyone. Shreem will never ask you for it.</p>
+    </div>`
+}
+
 /** The one reminder sent for an unpaid cart. */
 export function cartReminderHtml(cart: AbandonedCart, restoreUrl: string, unsubscribeUrl: string) {
   const rows = cart.items

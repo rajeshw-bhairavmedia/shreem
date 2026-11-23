@@ -1,6 +1,7 @@
 import { Star } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Review } from '../../shared/store'
+import { useAuth } from '../context/AuthContext'
 import { supabase, supabaseEnabled } from '../lib/supabase'
 
 type PublicReview = Pick<Review, 'id' | 'name' | 'rating' | 'title' | 'body' | 'created_at'>
@@ -39,10 +40,16 @@ const inputClass =
   'w-full h-11 px-3 rounded-lg border border-shreem-black/10 bg-white text-sm focus:outline-none focus:border-shreem-gold'
 
 export default function ProductReviews({ slug, reviews, average }: { slug: string } & ReturnType<typeof useReviews>) {
+  const { user, profile, requireAuth, authPost } = useAuth()
   const [open, setOpen] = useState(false)
-  const [form, setForm] = useState({ rating: 0, name: '', title: '', body: '', orderNumber: '', email: '' })
+  const [form, setForm] = useState({ rating: 0, name: '', title: '', body: '' })
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle')
   const [error, setError] = useState<string | null>(null)
+
+  // Pre-fill the shown name from the account once.
+  useEffect(() => {
+    if (profile?.full_name) setForm((f) => (f.name ? f : { ...f, name: profile.full_name ?? '' }))
+  }, [profile])
 
   if (!supabaseEnabled) return null
 
@@ -53,17 +60,13 @@ export default function ProductReviews({ slug, reviews, average }: { slug: strin
     if (!form.rating) return setError('Please choose a star rating.')
     setError(null)
     setStatus('sending')
-    const res = await fetch('/api/submit-review', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...form, slug }),
-    })
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok) {
+    try {
+      await authPost('/api/submit-review', { ...form, slug })
+      setStatus('sent')
+    } catch (err) {
       setStatus('idle')
-      return setError(data.error ?? 'Could not send your review. Please try again.')
+      setError(err instanceof Error ? err.message : 'Could not send your review. Please try again.')
     }
-    setStatus('sent')
   }
 
   return (
@@ -83,7 +86,7 @@ export default function ProductReviews({ slug, reviews, average }: { slug: strin
           )}
         </div>
         {!open && status !== 'sent' && (
-          <button onClick={() => setOpen(true)} className="btn-outline">
+          <button onClick={() => requireAuth('to write a review', () => setOpen(true))} className="btn-outline">
             Write a review
           </button>
         )}
@@ -126,16 +129,8 @@ export default function ProductReviews({ slug, reviews, average }: { slug: strin
               <label htmlFor="rv-body" className="text-sm font-medium">Your review</label>
               <textarea id="rv-body" required minLength={10} maxLength={2000} rows={4} value={form.body} onChange={(e) => set('body', e.target.value)} className={`${inputClass} h-auto py-2 mt-1 resize-none`} />
             </div>
-            <div>
-              <label htmlFor="rv-order" className="text-sm font-medium">Order number</label>
-              <input id="rv-order" required placeholder="e.g. SL1001" value={form.orderNumber} onChange={(e) => set('orderNumber', e.target.value.toUpperCase())} className={`${inputClass} mt-1`} />
-            </div>
-            <div>
-              <label htmlFor="rv-email" className="text-sm font-medium">Email used for the order</label>
-              <input id="rv-email" type="email" required value={form.email} onChange={(e) => set('email', e.target.value)} className={`${inputClass} mt-1`} />
-            </div>
             <p className="sm:col-span-2 text-xs text-shreem-gray">
-              Only customers who bought this piece can review it. Your email is never shown.
+              Only customers who bought this piece can review it{user ? ` (signed in as ${user.email})` : ''}. Your email is never shown.
             </p>
             {error && <p className="sm:col-span-2 text-sm text-red-600">{error}</p>}
             <div className="sm:col-span-2 flex gap-3">

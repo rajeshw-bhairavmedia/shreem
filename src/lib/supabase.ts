@@ -9,6 +9,15 @@ export const supabaseEnabled = Boolean(url && anonKey)
 
 export const supabase = supabaseEnabled ? createClient(url!, anonKey!) : null!
 
+/**
+ * Storefront customer sessions (email-code sign-in). Kept under its own storage
+ * key so a customer signing in or out never affects an admin signed in to /admin
+ * in the same browser, and the reverse.
+ */
+export const customerDb = supabaseEnabled
+  ? createClient(url!, anonKey!, { auth: { storageKey: 'shreem-customer-auth', persistSession: true, autoRefreshToken: true } })
+  : null!
+
 export interface ProductRow {
   id: string
   slug: string

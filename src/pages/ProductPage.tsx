@@ -7,6 +7,7 @@ import ProductReviews, { Stars, useReviews } from '../components/ProductReviews'
 import SizeGuideModal from '../components/SizeGuideModal'
 import { MAX_QUANTITY_PER_ITEM } from '../../shared/store'
 import { site } from '../config/site'
+import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useCatalog } from '../context/CatalogContext'
 import { useCurrency } from '../context/CurrencyContext'
@@ -18,6 +19,7 @@ export default function ProductPage() {
   const navigate = useNavigate()
   const { products, loading, getProduct } = useCatalog()
   const { addLine, openCart } = useCart()
+  const { requireAuth } = useAuth()
   const product = getProduct(id)
   const reviewData = useReviews(product?.id ?? id)
 
@@ -273,10 +275,12 @@ export default function ProductPage() {
               </button>
             </div>
             <button
-              onClick={() => {
-                addLine(line)
-                navigate('/checkout')
-              }}
+              onClick={() =>
+                requireAuth('to buy now', () => {
+                  addLine(line)
+                  navigate('/checkout')
+                })
+              }
               disabled={!available}
               className="w-full btn-gold gap-2 mb-8 disabled:opacity-50 disabled:pointer-events-none"
             >

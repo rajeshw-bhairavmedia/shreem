@@ -1,8 +1,9 @@
 import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react'
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { MAX_QUANTITY_PER_ITEM, shippingFor } from '../../shared/store'
 import { site } from '../config/site'
+import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useCatalog } from '../context/CatalogContext'
 import { useCurrency } from '../context/CurrencyContext'
@@ -11,6 +12,8 @@ export default function CartDrawer() {
   const { formatPrice, formatAmount, productPrice } = useCurrency()
   const { lines, isOpen, closeCart, setQuantity, removeLine, subtotal } = useCart()
   const { getProduct } = useCatalog()
+  const { requireAuth } = useAuth()
+  const navigate = useNavigate()
   // Shown in the shopper's currency; the rupee subtotal is still what is charged.
   const unitAmount = (l: (typeof lines)[number]) => productPrice(getProduct(l.productId) ?? { price: l.price }).price
   const shownSubtotal = lines.reduce((sum, l) => sum + unitAmount(l) * l.quantity, 0)
@@ -108,9 +111,18 @@ export default function CartDrawer() {
               <p className="text-xs text-shreem-gray mb-4">
                 Shipping: {shipping ? formatPrice(shipping) : 'Free'}. Pay securely by UPI, card or netbanking.
               </p>
-              <Link to="/checkout" onClick={closeCart} className="w-full btn-gold">
+              <button
+                type="button"
+                onClick={() =>
+                  requireAuth('to check out', () => {
+                    closeCart()
+                    navigate('/checkout')
+                  })
+                }
+                className="w-full btn-gold"
+              >
                 Checkout
-              </Link>
+              </button>
             </div>
           </>
         )}

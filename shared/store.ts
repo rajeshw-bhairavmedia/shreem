@@ -139,7 +139,27 @@ export interface Review {
   body: string
   status: 'pending' | 'approved' | 'rejected'
   created_at: string
+  /** Customer account that wrote it (null for reviews from before accounts). */
+  user_id?: string | null
 }
+
+/** A delivery address saved in the customer's account (table customer_addresses). */
+export interface CustomerAddress extends Address {
+  id: string
+  label: string | null
+  full_name: string
+  phone: string
+  is_default: boolean
+  created_at: string
+}
+
+/** An order as the customer sees it in My Orders (no admin-only fields). */
+export type CustomerOrder = Pick<
+  Order,
+  | 'id' | 'order_number' | 'status' | 'customer_name' | 'customer_email' | 'customer_phone' | 'address' | 'items'
+  | 'subtotal' | 'discount' | 'coupon_code' | 'shipping' | 'total' | 'refunded_amount' | 'invoice_number'
+  | 'tracking' | 'created_at' | 'paid_at' | 'shipped_at'
+>
 
 /** Carts idle this long (and not paid) get their one reminder email. */
 export const CART_REMINDER_AFTER_HOURS = 3

@@ -1,4 +1,5 @@
 import { INDIAN_STATES, shippingFor, type Address } from '../shared/store.js'
+import { requireCustomer } from './_lib/auth.js'
 import { applyCoupon, parseItems, priceCart, str } from './_lib/cart.js'
 import { HttpError, env, handle, json } from './_lib/http.js'
 import { createRazorpayOrder } from './_lib/razorpay.js'
@@ -27,9 +28,12 @@ function parseCustomer(raw: unknown) {
 }
 
 export const POST = handle(async (req) => {
+  // Checkout needs a signed-in customer (email verified by code); the order is
+  // linked to their account and uses their verified email.
+  const account = await requireCustomer(req)
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null
   const items = parseItems(body?.items)
-  const customer = parseCustomer(body?.customer)
+  const customer = parseCustomer({ ...((body?.customer ?? {}) as object), email: account.email })
   const couponCode = str(body?.couponCode, 30)
 
   const db = adminDb()
@@ -43,6 +47,7 @@ export const POST = handle(async (req) => {
   const { data: order, error: insertError } = await db
     .from('orders')
     .insert({
+      user_id: account.id,
       customer_name: customer.name,
       customer_email: customer.email,
       customer_phone: customer.phone,
