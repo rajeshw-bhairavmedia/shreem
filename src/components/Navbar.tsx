@@ -1,7 +1,8 @@
-import { Menu, Search, ShoppingBag, X } from 'lucide-react'
+import { Menu, Search, ShoppingBag, User, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { site } from '../config/site'
+import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import CountrySelector from './CountrySelector'
 import { styles } from '../data/categories'
@@ -21,6 +22,9 @@ export default function Navbar({ onSearch }: { onSearch: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
   const { count, openCart } = useCart()
+  const { enabled: accountsEnabled, user, requireAuth } = useAuth()
+  const navigate = useNavigate()
+  const openAccount = () => requireAuth('to view your account', () => navigate('/account'))
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 100)
@@ -81,6 +85,17 @@ export default function Navbar({ onSearch }: { onSearch: () => void }) {
             >
               <Search className="w-5 h-5 text-shreem-black" />
             </button>
+            {accountsEnabled && (
+              <button
+                onClick={openAccount}
+                className="relative p-2 hover:bg-shreem-black/5 rounded-full transition-colors"
+                aria-label={user ? 'My account' : 'Sign in'}
+                title={user ? user.email : 'Sign in'}
+              >
+                <User className="w-5 h-5 text-shreem-black" />
+                {user && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-shreem-gold" aria-hidden />}
+              </button>
+            )}
             <button
               onClick={openCart}
               className="relative p-2 hover:bg-shreem-black/5 rounded-full transition-colors"
@@ -137,6 +152,17 @@ export default function Navbar({ onSearch }: { onSearch: () => void }) {
                   )}
                 </div>
               ))}
+              {accountsEnabled && (
+                <button
+                  onClick={() => {
+                    setMenuOpen(false)
+                    openAccount()
+                  }}
+                  className="text-left text-2xl font-display font-semibold text-shreem-black hover:text-shreem-gold transition-colors"
+                >
+                  {user ? 'My Account' : 'Sign In'}
+                </button>
+              )}
             </nav>
             <div className="mt-auto pt-8">
               <p className="text-sm text-shreem-gray mb-4">Follow us on social media</p>

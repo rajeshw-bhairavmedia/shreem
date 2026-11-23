@@ -66,6 +66,10 @@ You need three free accounts: Supabase, Razorpay and Vercel. Do the steps in thi
 3. **Optional starter products:** run `supabase/seed.sql` the same way to add the 7 original products.
    Their photos come from this website's `public/` folder.
 4. **Turn off public sign-ups:** **Authentication → Sign In / Providers**, turn off "Allow new users to sign up".
+   Customer accounts still work: they are created by the server (`api/send-otp`) when a customer first asks for a
+   sign-in code, never by public sign-up.
+   **Sign-in codes:** under **Authentication → Sign In / Providers → Email**, set **Email OTP Length** to `6` and
+   **Email OTP Expiration** to `600` seconds (the code email says "expires in 10 minutes").
 5. **Create your admin login:** **Authentication → Users → Add user** (email + password, auto-confirm). Then in
    the SQL Editor run:
    ```sql
@@ -115,13 +119,27 @@ You need three free accounts: Supabase, Razorpay and Vercel. Do the steps in thi
   the amount actually charged.
 - `src/pages/AboutPage.tsx` and `src/pages/ContactPage.tsx`: placeholder stats, timeline and FAQ (marked TODO).
 
+### Customer accounts (required for checkout)
+
+Customers sign in with a 6-digit email code before **Checkout**, **Buy Now** or **Write a review**. New customers
+get an account automatically. Signed-in customers get **My Account** (`/account`): profile, saved delivery
+addresses, My Orders (with earlier orders placed with the same email) and My Reviews.
+
+- The code is emailed through **Resend**, so `RESEND_API_KEY` and `ORDER_EMAIL_FROM` (below) are **required**:
+  without them nobody can sign in, so nobody can check out.
+- Supabase settings: see step 1.4 (sign-ups off, OTP length 6, expiry 600 s).
+- Run migration `20261123000000_customer_accounts.sql`.
+- Running the shop on several domains (e.g. `.in` and `.com`) with the same Supabase project: accounts, orders and
+  addresses are shared, but sign-in is per domain (a customer signs in once on each domain). Use a Resend sender
+  on a verified domain; one sender works for both sites.
+- Admins sign in with their password at `/admin` only; an admin email can't use the shop's code sign-in.
+
 ### Optional extras
 
 - **Emails** ([Resend](https://resend.com)): set `RESEND_API_KEY`, `ORDER_EMAIL_FROM` (an address on a domain
-  verified in Resend) and `ORDER_NOTIFY_EMAIL` (where new-order alerts go). This turns on order confirmations for
-  customers, new-order alerts for you, and **cart reminder emails**. Without Resend, carts are still saved and listed
-  in /admin but no reminders are sent. The reminder job runs daily at 10:00 IST (`vercel.json`); Vercel's free plan
-  allows one run per day.
+  verified in Resend) and `ORDER_NOTIFY_EMAIL` (where new-order alerts go). This turns on customer sign-in codes
+  (required, see above), order confirmations for customers, new-order alerts for you, and **cart reminder emails**.
+  The reminder job runs daily at 10:00 IST (`vercel.json`); Vercel's free plan allows one run per day.
 - **Contact form + newsletter by email** ([Formspree](https://formspree.io)): set `VITE_FORMSPREE_ID`. Without
   it, the contact form sends the message through WhatsApp.
 

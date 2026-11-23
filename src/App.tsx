@@ -6,10 +6,12 @@ import Navbar from './components/Navbar'
 import ScrollToTop from './components/ScrollToTop'
 import SearchOverlay from './components/SearchOverlay'
 import TawkToWidget from './components/TawkToWidget'
+import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
 import { CatalogProvider } from './context/CatalogContext'
 import { CurrencyProvider } from './context/CurrencyContext'
 import AboutPage from './pages/AboutPage'
+import AccountPage from './pages/AccountPage'
 import CheckoutPage from './pages/CheckoutPage'
 import CollectionsPage from './pages/CollectionsPage'
 import ContactPage from './pages/ContactPage'
@@ -31,6 +33,7 @@ function Store() {
     <CurrencyProvider>
     <CatalogProvider>
       <CartProvider>
+      <AuthProvider>
         <div className="relative min-h-screen bg-shreem-cream">
           <div className="grain-overlay" />
           <Navbar onSearch={() => setSearchOpen(true)} />
@@ -42,6 +45,9 @@ function Store() {
               <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/cart/restore" element={<RestoreCartPage />} />
               <Route path="/order-confirmed" element={<OrderConfirmedPage />} />
+              <Route path="/account" element={<AccountPage />} />
+              <Route path="/account/orders/:orderNumber" element={<AccountPage />} />
+              <Route path="/account/:section" element={<AccountPage />} />
               <Route path="/lookbook" element={<LookbookPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/contact" element={<ContactPage />} />
@@ -52,6 +58,7 @@ function Store() {
           <CartDrawer />
           <SearchOverlay open={searchOpen} onClose={closeSearch} />
         </div>
+      </AuthProvider>
       </CartProvider>
     </CatalogProvider>
     </CurrencyProvider>

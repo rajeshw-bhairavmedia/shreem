@@ -1,24 +1,36 @@
-import { Lock } from 'lucide-react'
+import { Check, Lock, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { INDIAN_STATES, shippingFor } from '../../shared/store'
+import { shippingFor } from '../../shared/store'
+import AddressFields from '../components/AddressFields'
 import { site } from '../config/site'
+import { useAuth } from '../context/AuthContext'
 import { getCartId, useCart } from '../context/CartContext'
 import { useCatalog } from '../context/CatalogContext'
 import { loadRazorpay, openRazorpay, type RazorpayResponse } from '../lib/razorpay'
 import { supabaseEnabled } from '../lib/supabase'
 import { useCurrency } from '../context/CurrencyContext'
+import { cleanAddress, emptyAddress, useAddresses, type AddressInput } from '../lib/addresses'
 import { formatPrice as formatInr } from '../lib/utils'
 
+// Last details typed at checkout on this device, used to pre-fill a new address.
 const DETAILS_KEY = 'shreem-checkout-details'
-const emptyDetails = { name: '', email: '', phone: '', line1: '', line2: '', city: '', state: '', pincode: '' }
-type Details = typeof emptyDetails
 
-function loadDetails(): Details {
+function loadLastAddress(): AddressInput {
   try {
-    return { ...emptyDetails, ...JSON.parse(localStorage.getItem(DETAILS_KEY) ?? '{}') }
+    const d = JSON.parse(localStorage.getItem(DETAILS_KEY) ?? '{}')
+    return {
+      ...emptyAddress,
+      full_name: d.name ?? '',
+      phone: d.phone ?? '',
+      line1: d.line1 ?? '',
+      line2: d.line2 ?? '',
+      city: d.city ?? '',
+      state: d.state ?? '',
+      pincode: d.pincode ?? '',
+    }
   } catch {
-    return emptyDetails
+    return emptyAddress
   }
 }
 
@@ -40,7 +52,12 @@ export default function CheckoutPage() {
   const { lines, subtotal, clear } = useCart()
   const { formatPrice, formatAmount, productPrice, converted, country } = useCurrency()
   const { getProduct } = useCatalog()
-  const [details, setDetails] = useState<Details>(loadDetails)
+  const { ready, user, profile, requireAuth, authPost, saveProfile } = useAuth()
+  const { addresses, loading: addressesLoading, save: saveAddress } = useAddresses()
+  // A saved address id, or 'new' for the form.
+  const [selected, setSelected] = useState<string>('new')
+  const [newAddress, setNewAddress] = useState<AddressInput>(loadLastAddress)
+  const [saveNew, setSaveNew] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [couponInput, setCouponInput] = useState('')
@@ -49,10 +66,25 @@ export default function CheckoutPage() {
   const [applying, setApplying] = useState(false)
   const navigate = useNavigate()
 
+  // Start with the default saved address; a new customer starts with the form.
+  useEffect(() => {
+    if (addressesLoading) return
+    setSelected((cur) => (cur !== 'new' && addresses.some((a) => a.id === cur) ? cur : (addresses[0]?.id ?? 'new')))
+  }, [addresses, addressesLoading])
+
+  // Pre-fill a new address with the account's name and mobile.
+  useEffect(() => {
+    if (!profile) return
+    setNewAddress((a) => ({ ...a, full_name: a.full_name || profile.full_name || '', phone: a.phone || profile.phone || '' }))
+  }, [profile])
+
+  const chosen = selected === 'new' ? null : (addresses.find((a) => a.id === selected) ?? null)
+  const shipTo: AddressInput = chosen ?? newAddress
+  const email = user?.email ?? ''
+
   // Save the cart once we have an email, so the shopper can get one reminder if they don't pay.
   useEffect(() => {
-    const email = details.email.trim()
-    if (!supabaseEnabled || !lines.length || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return
+    if (!supabaseEnabled || !lines.length || !email) return
     const t = setTimeout(() => {
       fetch('/api/cart-reminder', {
         method: 'POST',
@@ -60,13 +92,13 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           id: getCartId(),
           email,
-          name: details.name,
+          name: shipTo.full_name,
           items: lines.map((l) => ({ slug: l.productId, size: l.size ?? '', color: l.color ?? '', quantity: l.quantity })),
         }),
       }).catch(() => {})
     }, 1500)
     return () => clearTimeout(t)
-  }, [details.email, details.name, lines])
+  }, [email, shipTo.full_name, lines])
 
   if (!supabaseEnabled) {
     return (
@@ -75,6 +107,25 @@ export default function CheckoutPage() {
         <p className="section-subheading mb-8">Online payments are being set up. Please check back soon.</p>
         <Link to="/collections" className="btn-primary">
           Continue Shopping
+        </Link>
+      </div>
+    )
+  }
+
+  if (!ready) return <div className="min-h-[60vh] pt-32 pb-20 px-4 text-center text-shreem-gray">Loading…</div>
+
+  if (!user) {
+    return (
+      <div className="min-h-[60vh] pt-32 pb-20 px-4 flex flex-col items-center text-center">
+        <h1 className="section-heading mb-4">Checkout</h1>
+        <p className="section-subheading max-w-md mb-8">
+          Sign in with your email to check out. We&apos;ll send you a one-time code. New customers get an account automatically.
+        </p>
+        <button onClick={() => requireAuth('to check out')} className="btn-gold">
+          Sign in to check out
+        </button>
+        <Link to="/collections" className="text-sm text-shreem-gray hover:text-shreem-black mt-6">
+          Continue shopping
         </Link>
       </div>
     )
@@ -103,23 +154,40 @@ export default function CheckoutPage() {
     }
   }
 
-  const field = (key: keyof Details) => ({
-    value: details[key],
-    onChange: (e: { target: { value: string } }) => setDetails({ ...details, [key]: e.target.value }),
-  })
-
   const pay = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    const { value: address, error: invalid } = cleanAddress(shipTo)
+    if (invalid) return setError(invalid)
+    const details = {
+      name: address.full_name,
+      email,
+      phone: address.phone,
+      line1: address.line1,
+      line2: address.line2,
+      city: address.city,
+      state: address.state,
+      pincode: address.pincode,
+    }
     setBusy(true)
     try {
-      localStorage.setItem(DETAILS_KEY, JSON.stringify(details))
+      localStorage.setItem(DETAILS_KEY, JSON.stringify({ ...details, email: undefined }))
     } catch {
       // Not critical.
     }
+    // Remember a new address and fill in a missing profile; neither may block payment.
+    if (!chosen && saveNew) {
+      try {
+        const saved = await saveAddress(address)
+        setSelected(saved.id)
+      } catch (err) {
+        console.warn('Could not save address:', err)
+      }
+    }
+    if (!profile?.full_name) saveProfile({ full_name: address.full_name, phone: profile?.phone || address.phone }).catch(() => {})
     try {
       await loadRazorpay()
-      const order = await postJson<{
+      const order = await authPost<{
         orderNumber: string
         razorpayOrderId: string
         amount: number
@@ -187,74 +255,66 @@ export default function CheckoutPage() {
         <div className="lg:col-span-3 space-y-8">
           <section>
             <h2 className="text-lg font-semibold mb-4">Contact</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="sm:col-span-2">
-                <label htmlFor="name" className="text-sm font-medium">Full name</label>
-                <input id="name" required autoComplete="name" className={`${inputClass} mt-1`} {...field('name')} />
-              </div>
-              <div>
-                <label htmlFor="email" className="text-sm font-medium">Email</label>
-                <input id="email" type="email" required autoComplete="email" className={`${inputClass} mt-1`} {...field('email')} />
-                <p className="text-[11px] text-shreem-gray mt-1">
-                  If you don't finish your order, we'll email you one reminder about your cart.
+            <div className="bg-white rounded-xl p-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-medium break-all">{email}</p>
+                <p className="text-[11px] text-shreem-gray mt-0.5">
+                  Order updates go to this verified email. If you don&apos;t finish your order, we&apos;ll email you one reminder about your cart.
                 </p>
               </div>
-              <div>
-                <label htmlFor="phone" className="text-sm font-medium">Mobile number</label>
-                <input
-                  id="phone"
-                  type="tel"
-                  required
-                  autoComplete="tel"
-                  inputMode="numeric"
-                  pattern="(\+91)?\s?[6-9][0-9]{9}"
-                  title="10-digit Indian mobile number"
-                  className={`${inputClass} mt-1`}
-                  {...field('phone')}
-                />
-              </div>
+              <Link to="/account" className="text-xs text-shreem-gray underline hover:text-shreem-black">My account</Link>
             </div>
           </section>
 
           <section>
             <h2 className="text-lg font-semibold mb-4">Delivery address</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="sm:col-span-2">
-                <label htmlFor="line1" className="text-sm font-medium">House / flat, street</label>
-                <input id="line1" required autoComplete="address-line1" className={`${inputClass} mt-1`} {...field('line1')} />
+            {addresses.length > 0 && (
+              <div role="radiogroup" aria-label="Saved addresses" className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                {addresses.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected === a.id}
+                    onClick={() => setSelected(a.id)}
+                    className={`relative text-left rounded-xl border-2 p-4 bg-white transition-colors ${
+                      selected === a.id ? 'border-shreem-black' : 'border-transparent hover:border-shreem-black/20'
+                    }`}
+                  >
+                    {selected === a.id && <Check className="absolute top-3 right-3 w-4 h-4" />}
+                    <span className="flex items-center gap-2 text-sm font-semibold pr-6">
+                      {a.label || a.full_name}
+                      {a.is_default && <span className="text-[10px] px-2 py-0.5 rounded-full bg-shreem-gold/20 font-medium">Default</span>}
+                    </span>
+                    <span className="block text-xs text-shreem-gray mt-1 leading-relaxed">
+                      {a.label && <>{a.full_name}, </>}
+                      {a.line1}
+                      {a.line2 && <>, {a.line2}</>}, {a.city}, {a.state} {a.pincode} · {a.phone}
+                    </span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selected === 'new'}
+                  onClick={() => setSelected('new')}
+                  className={`flex items-center justify-center gap-2 rounded-xl border-2 border-dashed p-4 text-sm font-medium transition-colors ${
+                    selected === 'new' ? 'border-shreem-black bg-white' : 'border-shreem-black/20 hover:border-shreem-black/40'
+                  }`}
+                >
+                  <Plus className="w-4 h-4" /> Deliver to a new address
+                </button>
               </div>
-              <div className="sm:col-span-2">
-                <label htmlFor="line2" className="text-sm font-medium">Area, landmark (optional)</label>
-                <input id="line2" autoComplete="address-line2" className={`${inputClass} mt-1`} {...field('line2')} />
-              </div>
-              <div>
-                <label htmlFor="city" className="text-sm font-medium">City</label>
-                <input id="city" required autoComplete="address-level2" className={`${inputClass} mt-1`} {...field('city')} />
-              </div>
-              <div>
-                <label htmlFor="pincode" className="text-sm font-medium">PIN code</label>
-                <input
-                  id="pincode"
-                  required
-                  inputMode="numeric"
-                  pattern="\d{6}"
-                  maxLength={6}
-                  title="6-digit PIN code"
-                  autoComplete="postal-code"
-                  className={`${inputClass} mt-1`}
-                  {...field('pincode')}
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label htmlFor="state" className="text-sm font-medium">State</label>
-                <select id="state" required autoComplete="address-level1" className={`${inputClass} mt-1`} {...field('state')}>
-                  <option value="">Choose your state</option>
-                  {INDIAN_STATES.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            )}
+            {selected === 'new' && (
+              <>
+                <AddressFields value={newAddress} onChange={setNewAddress} idPrefix="ship" />
+                <label className="inline-flex items-center gap-2 text-sm mt-4">
+                  <input type="checkbox" checked={saveNew} onChange={(e) => setSaveNew(e.target.checked)} className="w-4 h-4 accent-shreem-black" />
+                  Save this address to my account
+                </label>
+              </>
+            )}
           </section>
         </div>
 
