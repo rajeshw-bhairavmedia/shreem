@@ -5,7 +5,7 @@ import Footer from './components/Footer'
 import Navbar from './components/Navbar'
 import ScrollToTop from './components/ScrollToTop'
 import SearchOverlay from './components/SearchOverlay'
-import WhatsAppButton from './components/WhatsAppButton'
+import TawkToWidget from './components/TawkToWidget'
 import { CartProvider } from './context/CartContext'
 import { CatalogProvider } from './context/CatalogContext'
 import { CurrencyProvider } from './context/CurrencyContext'
@@ -49,7 +49,6 @@ function Store() {
             </Routes>
           </main>
           <Footer />
-          <WhatsAppButton />
           <CartDrawer />
           <SearchOverlay open={searchOpen} onClose={closeSearch} />
         </div>
@@ -63,6 +62,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <TawkToWidget />
       <Routes>
         <Route
           path="/admin/*"
