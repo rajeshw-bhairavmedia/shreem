@@ -34,9 +34,9 @@ export interface ProductRow {
   category: Category
   style: Style | null
   images: string[]
-  sizes: string[]
-  colors: string[]
-  stock: Record<string, number>
+  sizes?: string[]
+  colors?: string[]
+  stock?: Record<string, number>
   hsn: string | null
   is_new: boolean
   is_bestseller: boolean
@@ -52,8 +52,8 @@ export function toProduct(row: ProductRow): Product {
   const variants = row.variants ? row.variants.map(toVariant).filter((v) => v.isActive) : undefined
 
   let available = false
-  let sizes = row.sizes || []
-  let colors = row.colors || []
+  let sizes: string[] = []
+  let colors: string[] = []
 
   if (variants && variants.length > 0) {
     const variantColors = [...new Set(variants.map((v) => v.color?.name).filter(Boolean) as string[])]
@@ -63,7 +63,9 @@ export function toProduct(row: ProductRow): Product {
     // Availability derived from variant inventory: at least one active variant with positive stock
     available = variants.some((v) => (v.inventory?.quantity ?? v.quantity ?? 0) > 0)
   } else {
-    available = row.sizes.length === 0 || row.sizes.some((s) => (row.stock?.[s] ?? 1) > 0)
+    sizes = row.sizes || []
+    colors = row.colors || []
+    available = sizes.length === 0 || sizes.some((s) => (row.stock?.[s] ?? 1) > 0)
   }
 
   return {

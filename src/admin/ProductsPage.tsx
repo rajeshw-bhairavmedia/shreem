@@ -43,8 +43,10 @@ function stockSummary(p: ProductRowWithVariants) {
   }
 
   // Fallback for legacy products prior to variant configuration
-  const counts = (p.sizes || []).map((s) => p.stock?.[s]).filter((n): n is number => typeof n === 'number')
-  if (!counts.length) return { label: 'Not tracked', tone: 'text-shreem-gray' }
+  const legacySizes: string[] = Array.isArray((p as any).sizes) ? (p as any).sizes : []
+  const legacyStock: Record<string, number> = (p as any).stock || {}
+  const counts = legacySizes.map((s) => legacyStock[s]).filter((n): n is number => typeof n === 'number')
+  if (!counts.length) return { label: 'No variants configured', tone: 'text-shreem-gray' }
   const total = counts.reduce((a, b) => a + b, 0)
   if (total === 0) return { label: 'Sold out', tone: 'text-red-600' }
   if (counts.some((n) => n <= 3)) return { label: `${total} in stock · some sizes low`, tone: 'text-amber-700' }

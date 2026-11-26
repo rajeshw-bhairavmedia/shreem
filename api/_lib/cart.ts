@@ -192,10 +192,12 @@ export async function priceCart(db: SupabaseClient, items: CartItemInput[]) {
     }
 
     // Fallback for unmigrated product catalogue records
-    if (p.sizes.length && !p.sizes.includes(item.size)) {
+    const pSizes: string[] = Array.isArray(p.sizes) ? p.sizes : []
+    const pColors: string[] = Array.isArray(p.colors) ? p.colors : []
+    if (pSizes.length && !pSizes.includes(item.size)) {
       throw new HttpError(409, `Please choose an available size for ${p.name}.`)
     }
-    if (p.colors.length && !p.colors.includes(item.color)) {
+    if (pColors.length && !pColors.includes(item.color)) {
       throw new HttpError(409, `Please choose an available colour for ${p.name}.`)
     }
 
