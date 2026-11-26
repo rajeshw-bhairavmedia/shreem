@@ -4,6 +4,8 @@ export type Style = 'casual' | 'formal' | 'traditional'
 export interface Product {
   /** URL slug. */
   id: string
+  /** Authoritative unique product code (e.g. PRD00001). Generated exclusively on backend. */
+  productCode?: string
   name: string
   description: string
   price: number

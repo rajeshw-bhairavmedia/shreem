@@ -15,6 +15,7 @@ const sizePresets = {
 }
 
 interface FormState {
+  product_code?: string
   name: string
   slug: string
   description: string
@@ -35,6 +36,7 @@ interface FormState {
 }
 
 const blank: FormState = {
+  product_code: '',
   name: '',
   slug: '',
   description: '',
@@ -81,6 +83,7 @@ function fromRow(p: ProductRow): FormState {
   // Show the amounts in the currency the admin typed them in; older products are rupees.
   const foreign = isCurrency(p.price_currency) && p.price_currency !== 'INR' && p.entered_price != null
   return {
+    product_code: p.product_code ?? '',
     name: p.name,
     slug: p.slug,
     description: p.description,
@@ -289,7 +292,14 @@ export default function ProductFormPage() {
         <ArrowLeft className="w-4 h-4 mr-1" /> Products
       </Link>
       <div className="flex items-center justify-between mb-6 gap-4">
-        <h1 className="text-2xl font-display font-black tracking-tight">{isNew ? 'Add product' : form.name || 'Edit product'}</h1>
+        <div className="flex items-center gap-3 flex-wrap">
+          <h1 className="text-2xl font-display font-black tracking-tight">{isNew ? 'Add product' : form.name || 'Edit product'}</h1>
+          {!isNew && form.product_code && (
+            <span className="text-xs font-mono font-medium px-2.5 py-1 bg-amber-50 text-amber-900 border border-amber-200/80 rounded" title="Immutable backend-generated Product Code">
+              Code: {form.product_code}
+            </span>
+          )}
+        </div>
         <div className="flex gap-2">
           {!isNew && (
             <button type="button" onClick={remove} disabled={busy} className="p-2.5 rounded-full text-red-600 hover:bg-red-50" title="Delete product">

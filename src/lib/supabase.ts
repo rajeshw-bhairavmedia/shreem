@@ -1,8 +1,9 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Category, LocalPrice, Product, Style } from '../types'
 
-const url = import.meta.env.VITE_SUPABASE_URL
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+const url = env?.VITE_SUPABASE_URL
+const anonKey = env?.VITE_SUPABASE_ANON_KEY
 
 /** True once Supabase is configured: products come from the database and checkout takes payments. */
 export const supabaseEnabled = Boolean(url && anonKey)
@@ -20,6 +21,7 @@ export const customerDb = supabaseEnabled
 
 export interface ProductRow {
   id: string
+  product_code?: string
   slug: string
   name: string
   description: string
@@ -48,6 +50,7 @@ export function toProduct(row: ProductRow): Product {
   const onSale = !!row.original_price && row.original_price > row.price
   return {
     id: row.slug,
+    productCode: row.product_code,
     name: row.name,
     description: row.description,
     price: row.price,

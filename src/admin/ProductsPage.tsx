@@ -79,9 +79,16 @@ export default function ProductsPage() {
                   {p.images[0] && <img src={p.images[0]} alt="" className="w-full h-full object-cover" />}
                 </Link>
                 <div className="flex-1 min-w-0">
-                  <Link to={`/admin/products/${p.id}`} className="font-medium hover:text-shreem-gold">
-                    {p.name}
-                  </Link>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Link to={`/admin/products/${p.id}`} className="font-medium hover:text-shreem-gold">
+                      {p.name}
+                    </Link>
+                    {p.product_code && (
+                      <span className="font-mono text-[11px] font-medium text-amber-900 bg-amber-50 border border-amber-200/80 rounded px-1.5 py-0.5" title="Product Code">
+                        {p.product_code}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-shreem-gray capitalize">
                     {categoryNames[p.category]}
                     {p.style ? ` · ${p.style}` : ''}
