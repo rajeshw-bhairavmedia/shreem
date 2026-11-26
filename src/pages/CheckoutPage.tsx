@@ -93,7 +93,13 @@ export default function CheckoutPage() {
           id: getCartId(),
           email,
           name: shipTo.full_name,
-          items: lines.map((l) => ({ slug: l.productId, size: l.size ?? '', color: l.color ?? '', quantity: l.quantity })),
+          items: lines.map((l) => ({
+            slug: l.productId,
+            size: l.size ?? '',
+            color: l.color ?? '',
+            quantity: l.quantity,
+            variantId: l.variantId,
+          })),
         }),
       }).catch(() => {})
     }, 1500)
@@ -131,7 +137,13 @@ export default function CheckoutPage() {
     )
   }
 
-  const items = lines.map((l) => ({ slug: l.productId, size: l.size ?? '', color: l.color ?? '', quantity: l.quantity }))
+  const items = lines.map((l) => ({
+    slug: l.productId,
+    size: l.size ?? '',
+    color: l.color ?? '',
+    quantity: l.quantity,
+    variantId: l.variantId,
+  }))
   const discount = coupon?.discount ?? 0
   const shipping = shippingFor(subtotal - discount)
   const total = subtotal - discount + shipping

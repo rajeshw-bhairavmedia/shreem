@@ -7,7 +7,7 @@ import { card } from './shared'
 
 const categoryNames = { men: 'Men', women: 'Women', occasion: 'Occasion Wear' }
 
-interface ProductRowWithVariants extends ProductRow {
+interface ProductRowWithVariants extends Omit<ProductRow, 'variants'> {
   variants?: {
     id: string
     sku: string

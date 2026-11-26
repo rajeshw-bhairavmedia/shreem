@@ -24,6 +24,8 @@ export default function RestoreCartPage() {
         replaceLines(
           items.map((i) => ({
             productId: i.slug,
+            variantId: i.variant_id,
+            sku: i.sku,
             name: i.name,
             image: i.image,
             price: i.price,

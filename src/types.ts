@@ -25,6 +25,8 @@ export interface Product {
   stock?: Record<string, number>
   /** Admin-set prices by currency code (e.g. USD). Other currencies are converted from the rupee price. */
   localPrices?: Record<string, LocalPrice>
+  /** Normalized product variants configured in product_variants. */
+  variants?: ProductVariant[]
 }
 
 export interface LocalPrice {
@@ -35,6 +37,8 @@ export interface LocalPrice {
 export interface CartLine {
   key: string
   productId: string
+  variantId?: string
+  sku?: string
   name: string
   image: string
   price: number

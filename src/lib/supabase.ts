@@ -44,10 +44,28 @@ export interface ProductRow {
   is_active: boolean
   sort_order: number
   created_at: string
+  variants?: VariantRow[]
 }
 
 export function toProduct(row: ProductRow): Product {
   const onSale = !!row.original_price && row.original_price > row.price
+  const variants = row.variants ? row.variants.map(toVariant).filter((v) => v.isActive) : undefined
+
+  let available = false
+  let sizes = row.sizes || []
+  let colors = row.colors || []
+
+  if (variants && variants.length > 0) {
+    const variantColors = [...new Set(variants.map((v) => v.color?.name).filter(Boolean) as string[])]
+    const variantSizes = [...new Set(variants.map((v) => v.size?.name).filter(Boolean) as string[])]
+    if (variantColors.length > 0) colors = variantColors
+    if (variantSizes.length > 0) sizes = variantSizes
+    // Availability derived from variant inventory: at least one active variant with positive stock
+    available = variants.some((v) => (v.inventory?.quantity ?? v.quantity ?? 0) > 0)
+  } else {
+    available = row.sizes.length === 0 || row.sizes.some((s) => (row.stock?.[s] ?? 1) > 0)
+  }
+
   return {
     id: row.slug,
     productCode: row.product_code,
@@ -58,21 +76,22 @@ export function toProduct(row: ProductRow): Product {
     category: row.category,
     subcategory: row.category === 'occasion' ? '' : (row.style ?? ''),
     images: row.images.length ? row.images : ['/hero_fabric.jpg'],
-    sizes: row.sizes,
-    colors: row.colors,
+    sizes,
+    colors,
     isNew: row.is_new,
     isBestseller: row.is_bestseller,
     isTrending: row.is_trending,
     isSale: onSale,
-    available: row.sizes.length === 0 || row.sizes.some((s) => (row.stock[s] ?? 1) > 0),
+    available,
     stock: row.stock,
+    variants,
   }
 }
 
 export async function fetchProducts(): Promise<Product[]> {
   const { data, error } = await supabase
     .from('products')
-    .select('*')
+    .select('*, variants:product_variants(*, color:colors(*), size:sizes(*), inventory:variant_inventory(*))')
     .eq('is_active', true)
     .order('sort_order')
     .order('created_at', { ascending: false })
@@ -213,6 +232,8 @@ export function toVariant(row: VariantRow): ProductVariant {
     : row.inventory ??
       (Array.isArray(row.variant_inventory) ? row.variant_inventory[0] : row.variant_inventory)
   const inventory = invRow ? toVariantInventory(invRow) : undefined
+  const colorRow = Array.isArray(row.color) ? row.color[0] : row.color
+  const sizeRow = Array.isArray(row.size) ? row.size[0] : row.size
 
   return {
     id: row.id,
@@ -222,8 +243,8 @@ export function toVariant(row: VariantRow): ProductVariant {
     sku: row.sku,
     isActive: row.is_active,
     sortOrder: row.sort_order,
-    color: row.color ? toColor(row.color) : undefined,
-    size: row.size ? toSize(row.size) : undefined,
+    color: colorRow ? toColor(colorRow) : undefined,
+    size: sizeRow ? toSize(sizeRow) : undefined,
     inventory,
     quantity: inventory?.quantity ?? 0,
     createdAt: row.created_at,
