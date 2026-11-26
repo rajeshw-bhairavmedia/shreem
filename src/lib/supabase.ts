@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Category, ColorMaster, LocalPrice, Product, ProductVariant, SizeMaster, Style } from '../types'
+import type { Category, ColorMaster, LocalPrice, Product, ProductVariant, SizeMaster, Style, VariantInventory } from '../types'
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
 const url = env?.VITE_SUPABASE_URL
@@ -173,6 +173,24 @@ export async function fetchSizes(activeOnly = true): Promise<SizeMaster[]> {
   return (data as SizeRow[]).map(toSize)
 }
 
+export interface VariantInventoryRow {
+  id?: string
+  variant_id: string
+  quantity: number
+  created_at?: string
+  updated_at?: string
+}
+
+export function toVariantInventory(row: VariantInventoryRow): VariantInventory {
+  return {
+    id: row.id,
+    variantId: row.variant_id,
+    quantity: Number(row.quantity ?? 0),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
 export interface VariantRow {
   id: string
   product_id: string
@@ -183,11 +201,19 @@ export interface VariantRow {
   sort_order: number
   color?: ColorRow
   size?: SizeRow
+  inventory?: VariantInventoryRow | VariantInventoryRow[]
+  variant_inventory?: VariantInventoryRow | VariantInventoryRow[]
   created_at: string
   updated_at: string
 }
 
 export function toVariant(row: VariantRow): ProductVariant {
+  const invRow = Array.isArray(row.inventory)
+    ? row.inventory[0]
+    : row.inventory ??
+      (Array.isArray(row.variant_inventory) ? row.variant_inventory[0] : row.variant_inventory)
+  const inventory = invRow ? toVariantInventory(invRow) : undefined
+
   return {
     id: row.id,
     productId: row.product_id,
@@ -198,6 +224,8 @@ export function toVariant(row: VariantRow): ProductVariant {
     sortOrder: row.sort_order,
     color: row.color ? toColor(row.color) : undefined,
     size: row.size ? toSize(row.size) : undefined,
+    inventory,
+    quantity: inventory?.quantity ?? 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -209,7 +237,7 @@ export async function fetchVariantsByProductId(
 ): Promise<ProductVariant[]> {
   let query = supabase
     .from('product_variants')
-    .select('*, color:colors(*), size:sizes(*)')
+    .select('*, color:colors(*), size:sizes(*), inventory:variant_inventory(*)')
     .eq('product_id', productId)
     .order('sort_order', { ascending: true })
     .order('created_at', { ascending: true })
@@ -221,4 +249,17 @@ export async function fetchVariantsByProductId(
   const { data, error } = await query
   if (error) throw error
   return (data as VariantRow[]).map(toVariant)
+}
+
+export async function fetchVariantInventory(
+  variantId: string
+): Promise<VariantInventory | null> {
+  const { data, error } = await supabase
+    .from('variant_inventory')
+    .select('*')
+    .eq('variant_id', variantId)
+    .maybeSingle()
+
+  if (error) throw error
+  return data ? toVariantInventory(data as VariantInventoryRow) : null
 }

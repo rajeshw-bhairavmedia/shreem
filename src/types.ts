@@ -62,6 +62,14 @@ export interface SizeMaster {
   updatedAt?: string
 }
 
+export interface VariantInventory {
+  id?: string
+  variantId: string
+  quantity: number
+  createdAt?: string
+  updatedAt?: string
+}
+
 export interface ProductVariant {
   id: string
   productId: string
@@ -72,6 +80,8 @@ export interface ProductVariant {
   sortOrder: number
   color?: ColorMaster
   size?: SizeMaster
+  inventory?: VariantInventory
+  quantity?: number
   createdAt?: string
   updatedAt?: string
 }

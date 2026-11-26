@@ -383,7 +383,7 @@ export async function handleGetVariants(
   if (id) {
     const { data, error } = await db
       .from('product_variants')
-      .select('*, color:colors(*), size:sizes(*)')
+      .select('*, color:colors(*), size:sizes(*), inventory:variant_inventory(*)')
       .eq('id', id.trim())
       .maybeSingle()
 
@@ -395,7 +395,7 @@ export async function handleGetVariants(
   if (sku) {
     const { data, error } = await db
       .from('product_variants')
-      .select('*, color:colors(*), size:sizes(*)')
+      .select('*, color:colors(*), size:sizes(*), inventory:variant_inventory(*)')
       .eq('sku', sku.trim())
       .maybeSingle()
 
@@ -404,7 +404,7 @@ export async function handleGetVariants(
     return json({ variant: data })
   }
 
-  let query = db.from('product_variants').select('*, color:colors(*), size:sizes(*)')
+  let query = db.from('product_variants').select('*, color:colors(*), size:sizes(*), inventory:variant_inventory(*)')
   if (productId) {
     query = query.eq('product_id', productId.trim())
   }
