@@ -61,3 +61,17 @@ export interface SizeMaster {
   createdAt?: string
   updatedAt?: string
 }
+
+export interface ProductVariant {
+  id: string
+  productId: string
+  colorId: string
+  sizeId: string
+  sku: string
+  isActive: boolean
+  sortOrder: number
+  color?: ColorMaster
+  size?: SizeMaster
+  createdAt?: string
+  updatedAt?: string
+}

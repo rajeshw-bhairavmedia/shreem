@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Category, ColorMaster, LocalPrice, Product, SizeMaster, Style } from '../types'
+import type { Category, ColorMaster, LocalPrice, Product, ProductVariant, SizeMaster, Style } from '../types'
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
 const url = env?.VITE_SUPABASE_URL
@@ -171,4 +171,54 @@ export async function fetchSizes(activeOnly = true): Promise<SizeMaster[]> {
   const { data, error } = await query
   if (error) throw error
   return (data as SizeRow[]).map(toSize)
+}
+
+export interface VariantRow {
+  id: string
+  product_id: string
+  color_id: string
+  size_id: string
+  sku: string
+  is_active: boolean
+  sort_order: number
+  color?: ColorRow
+  size?: SizeRow
+  created_at: string
+  updated_at: string
+}
+
+export function toVariant(row: VariantRow): ProductVariant {
+  return {
+    id: row.id,
+    productId: row.product_id,
+    colorId: row.color_id,
+    sizeId: row.size_id,
+    sku: row.sku,
+    isActive: row.is_active,
+    sortOrder: row.sort_order,
+    color: row.color ? toColor(row.color) : undefined,
+    size: row.size ? toSize(row.size) : undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+export async function fetchVariantsByProductId(
+  productId: string,
+  activeOnly = false
+): Promise<ProductVariant[]> {
+  let query = supabase
+    .from('product_variants')
+    .select('*, color:colors(*), size:sizes(*)')
+    .eq('product_id', productId)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true })
+
+  if (activeOnly) {
+    query = query.eq('is_active', true)
+  }
+
+  const { data, error } = await query
+  if (error) throw error
+  return (data as VariantRow[]).map(toVariant)
 }
