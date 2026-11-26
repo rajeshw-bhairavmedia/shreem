@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Category, LocalPrice, Product, Style } from '../types'
+import type { Category, ColorMaster, LocalPrice, Product, SizeMaster, Style } from '../types'
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
 const url = env?.VITE_SUPABASE_URL
@@ -109,4 +109,66 @@ export interface ProductPriceRow {
   price: number
   original_price: number | null
   updated_at: string
+}
+
+export interface ColorRow {
+  id: string
+  name: string
+  code: string
+  hex_code: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export function toColor(row: ColorRow): ColorMaster {
+  return {
+    id: row.id,
+    name: row.name,
+    code: row.code,
+    hexCode: row.hex_code,
+    isActive: row.is_active,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+export interface SizeRow {
+  id: string
+  name: string
+  code: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export function toSize(row: SizeRow): SizeMaster {
+  return {
+    id: row.id,
+    name: row.name,
+    code: row.code,
+    isActive: row.is_active,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+export async function fetchColors(activeOnly = true): Promise<ColorMaster[]> {
+  let query = supabase.from('colors').select('*').order('name')
+  if (activeOnly) {
+    query = query.eq('is_active', true)
+  }
+  const { data, error } = await query
+  if (error) throw error
+  return (data as ColorRow[]).map(toColor)
+}
+
+export async function fetchSizes(activeOnly = true): Promise<SizeMaster[]> {
+  let query = supabase.from('sizes').select('*').order('name')
+  if (activeOnly) {
+    query = query.eq('is_active', true)
+  }
+  const { data, error } = await query
+  if (error) throw error
+  return (data as SizeRow[]).map(toSize)
 }

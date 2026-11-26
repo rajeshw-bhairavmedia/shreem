@@ -42,3 +42,22 @@ export interface CartLine {
   color?: string
   quantity: number
 }
+
+export interface ColorMaster {
+  id: string
+  name: string
+  code: string
+  hexCode: string
+  isActive: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface SizeMaster {
+  id: string
+  name: string
+  code: string
+  isActive: boolean
+  createdAt?: string
+  updatedAt?: string
+}
