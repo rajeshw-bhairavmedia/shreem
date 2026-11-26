@@ -391,3 +391,36 @@ export async function batchSetAdminVariantStock(
     await setAdminVariantStock(item.variantId, item.quantity)
   }
 }
+
+export interface InventorySummary {
+  totalVariants: number
+  activeVariants: number
+  totalStock: number
+  lowStockCount: number
+  outOfStockCount: number
+  lowStockItems: {
+    id: string
+    productId: string
+    sku: string
+    quantity: number
+    size?: string
+    color?: string
+  }[]
+}
+
+/**
+ * Fetches authoritative inventory summaries aggregated across all normalized variants (TD-15 15.2, TD-08 8.1).
+ */
+export async function fetchAdminInventorySummary(token?: string): Promise<InventorySummary> {
+  const headers: Record<string, string> = {}
+  if (token) headers['Authorization'] = `Bearer ${token}`
+
+  const res = await fetch('/api/admin-inventory?summary=true', { headers })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Failed to fetch inventory summary' }))
+    throw new Error(err.error || 'Failed to fetch inventory summary')
+  }
+  const data = await res.json()
+  return data.summary
+}
+

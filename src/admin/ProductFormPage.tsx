@@ -465,18 +465,12 @@ export default function ProductFormPage() {
           .filter((code): code is string => Boolean(code))
       )
     )
-    const legacyStock: Record<string, number> = {}
-    for (const v of activeVariants) {
-      const s = availableSizes.find((size) => size.id === v.sizeId)?.code
-      if (s) {
-        legacyStock[s] = (legacyStock[s] || 0) + v.quantity
-      }
-    }
 
     setBusy(true)
     try {
       let savedProductId = id
 
+      // Note: No writes to legacy products.stock column; variant_inventory is sole authority (TD-15 15.3)
       const productPayload = {
         name: form.name.trim(),
         slug: form.slug,
@@ -491,7 +485,6 @@ export default function ProductFormPage() {
         images: form.images,
         sizes: distinctSizeCodes,
         colors: distinctColorNames,
-        stock: legacyStock,
         hsn: form.hsn.trim() || null,
         is_new: form.is_new,
         is_bestseller: form.is_bestseller,

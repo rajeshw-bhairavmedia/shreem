@@ -66,7 +66,7 @@ export async function priceCart(db: SupabaseClient, items: CartItemInput[]) {
   // 1. Fetch products
   let productsQuery = db
     .from('products')
-    .select('id, slug, name, price, images, sizes, colors, stock, hsn, is_active')
+    .select('*')
 
   if (slugs.length > 0) {
     productsQuery = productsQuery.in('slug', slugs)

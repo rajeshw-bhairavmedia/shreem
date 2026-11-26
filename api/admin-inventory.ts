@@ -36,6 +36,59 @@ export async function handleGetInventory(
   const variantId = url.searchParams.get('variantId') ?? url.searchParams.get('variant_id')
   const productId = url.searchParams.get('productId') ?? url.searchParams.get('product_id')
   const variantIdsParam = url.searchParams.get('variantIds') ?? url.searchParams.get('variant_ids')
+  const summaryParam = url.searchParams.get('summary')
+
+  if (summaryParam === 'true') {
+    const db = deps.db ?? adminDb()
+    const { data: variants, error } = await db
+      .from('product_variants')
+      .select('id, product_id, is_active, sku, color:colors(code, name), size:sizes(code, name), inventory:variant_inventory(quantity)')
+    if (error) throw error
+
+    const list = (variants || []) as any[]
+    let totalVariants = list.length
+    let activeVariants = 0
+    let totalStock = 0
+    let lowStockCount = 0
+    let outOfStockCount = 0
+    const lowStockItems: any[] = []
+
+    for (const v of list) {
+      if (v.is_active) {
+        activeVariants++
+        const inv = Array.isArray(v.inventory) ? v.inventory[0] : v.inventory
+        const qty = Number(inv?.quantity ?? 0)
+        totalStock += qty
+        if (qty === 0) {
+          outOfStockCount++
+        }
+        if (qty <= 3) {
+          lowStockCount++
+          const sObj = Array.isArray(v.size) ? v.size[0] : v.size
+          const cObj = Array.isArray(v.color) ? v.color[0] : v.color
+          lowStockItems.push({
+            id: v.id,
+            productId: v.product_id,
+            sku: v.sku,
+            quantity: qty,
+            size: sObj?.code || sObj?.name,
+            color: cObj?.code || cObj?.name,
+          })
+        }
+      }
+    }
+
+    return json({
+      summary: {
+        totalVariants,
+        activeVariants,
+        totalStock,
+        lowStockCount,
+        outOfStockCount,
+        lowStockItems,
+      },
+    })
+  }
 
   if (variantId) {
     const inventory = await getVariantInventory(variantId, deps)
