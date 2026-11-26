@@ -95,7 +95,7 @@ export default function OrderDetailPage() {
                   <div className="flex-1">
                     <p className="font-medium">{item.name}</p>
                     <p className="text-sm text-shreem-gray">
-                      {[item.size && `Size ${item.size}`, item.color].filter(Boolean).join(' · ')} · Qty {item.quantity}
+                      {[item.sku && `SKU: ${item.sku}`, item.size && `Size ${item.size}`, item.color].filter(Boolean).join(' · ')} · Qty {item.quantity}
                     </p>
                   </div>
                   <span className="text-sm">{formatPrice(item.price * item.quantity)}</span>

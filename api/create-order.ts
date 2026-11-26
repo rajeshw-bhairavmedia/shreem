@@ -1,9 +1,8 @@
-import { INDIAN_STATES, shippingFor, type Address } from '../shared/store.js'
+import { INDIAN_STATES, type Address } from '../shared/store.js'
 import { requireCustomer } from './_lib/auth.js'
-import { applyCoupon, parseItems, priceCart, str } from './_lib/cart.js'
+import { parseItems, str } from './_lib/cart.js'
 import { HttpError, env, handle, json } from './_lib/http.js'
-import { createRazorpayOrder } from './_lib/razorpay.js'
-import { adminDb } from './_lib/supabase.js'
+import { createOrder } from './_lib/orders.js'
 
 function parseCustomer(raw: unknown) {
   const c = (raw ?? {}) as Record<string, unknown>
@@ -36,48 +35,18 @@ export const POST = handle(async (req) => {
   const customer = parseCustomer({ ...((body?.customer ?? {}) as object), email: account.email })
   const couponCode = str(body?.couponCode, 30)
 
-  const db = adminDb()
-  // Prices, stock and discounts always come from the database, never from the browser.
-  const { lines, subtotal } = await priceCart(db, items)
-  const coupon = couponCode ? await applyCoupon(db, couponCode, subtotal) : null
-  const discount = coupon?.discount ?? 0
-  const shipping = shippingFor(subtotal - discount)
-  const total = subtotal - discount + shipping
-
-  const { data: order, error: insertError } = await db
-    .from('orders')
-    .insert({
-      user_id: account.id,
-      customer_name: customer.name,
-      customer_email: customer.email,
-      customer_phone: customer.phone,
-      address: customer.address,
-      items: lines,
-      subtotal,
-      discount,
-      coupon_code: coupon?.code ?? null,
-      shipping,
-      total,
-    })
-    .select('id, order_number')
-    .single()
-  if (insertError) throw insertError
-
-  let razorpayOrderId: string
-  try {
-    razorpayOrderId = await createRazorpayOrder(total * 100, order.order_number, { order_number: order.order_number })
-  } catch (err) {
-    await db.from('orders').delete().eq('id', order.id)
-    throw err
-  }
-
-  const { error: updateError } = await db.from('orders').update({ razorpay_order_id: razorpayOrderId }).eq('id', order.id)
-  if (updateError) throw updateError
+  // Prices, stock and discounts always come from the database, never from the browser (TD-14 14.3)
+  const result = await createOrder({
+    userId: account.id,
+    customer,
+    items,
+    couponCode: couponCode || null,
+  })
 
   return json({
-    orderNumber: order.order_number,
-    razorpayOrderId,
-    amount: total * 100,
+    orderNumber: result.order.order_number,
+    razorpayOrderId: result.razorpayOrderId,
+    amount: result.total * 100,
     currency: 'INR',
     keyId: env('RAZORPAY_KEY_ID'),
   })
