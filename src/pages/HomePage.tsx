@@ -54,13 +54,13 @@ export default function HomePage() {
         </div>
         <div className="relative z-10 h-full flex flex-col items-center justify-center px-4 text-center">
           <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-display font-black text-shreem-black uppercase tracking-tight leading-[0.9] mb-6">
-            {'TOUCH THE CRAFT'.split(' ').map((word) => (
+            {'FEEL THE CRAFT'.split(' ').map((word) => (
               <span key={word} className="hero-headline-word inline-block mr-4">
                 {word}
               </span>
             ))}
           </h1>
-          <p className="hero-subtext text-lg md:text-xl text-shreem-gray max-w-xl mb-8">
+          <p className="hero-subtext text-lg md:text-xl font-medium text-shreem-black/85 max-w-xl mb-8 [text-shadow:0_1px_12px_rgba(245,242,237,0.9)]">
             Premium essentials designed for real life: soft, durable, quietly bold.
           </p>
           <Link to="/collections" className="hero-subtext btn-primary">
