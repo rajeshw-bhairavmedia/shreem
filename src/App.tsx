@@ -35,7 +35,6 @@ function Store() {
       <CartProvider>
       <AuthProvider>
         <div className="relative min-h-screen bg-shreem-cream">
-          <div className="grain-overlay" />
           <Navbar onSearch={() => setSearchOpen(true)} />
           <main>
             <Routes>

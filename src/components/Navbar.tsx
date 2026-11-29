@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { site } from '../config/site'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
+import BrandLogo from './BrandLogo'
 import CountrySelector from './CountrySelector'
 import { styles } from '../data/categories'
 
@@ -49,13 +50,11 @@ export default function Navbar({ onSearch }: { onSearch: () => void }) {
         }`}
       >
         <div className="flex items-center justify-between px-4 sm:px-6 lg:px-10 py-4 lg:py-5">
-          <Link to="/" className="relative z-10">
-            <span className="text-xl sm:text-2xl font-display font-black tracking-tight text-shreem-black">
-              SHREEM
-            </span>
+          <Link to="/" className="relative z-10" aria-label="Shreem Lifestyle home">
+            <BrandLogo />
           </Link>
 
-          <nav className="nav-desktop hidden lg:flex items-center gap-8">
+          <nav className="nav-desktop hidden lg:flex items-center gap-5 xl:gap-8">
             {navLinks.map((link) => (
               <div key={link.label} className="nav-item">
                 <Link to={link.href} className={`nav-link ${isActive(link.href) ? 'active' : ''}`}>

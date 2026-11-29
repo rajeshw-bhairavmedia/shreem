@@ -1,6 +1,7 @@
 import { Mail, MapPin, Phone } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { site } from '../config/site'
+import BrandLogo from './BrandLogo'
 import { FacebookIcon, InstagramIcon } from './SocialIcons'
 
 const footerLinks = {
@@ -34,8 +35,8 @@ export default function Footer() {
       <div className="px-4 sm:px-6 lg:px-10 py-16 lg:py-20">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12 lg:gap-8">
           <div className="lg:col-span-2">
-            <Link to="/" className="inline-block mb-6">
-              <span className="text-3xl font-display font-black tracking-tight">SHREEM</span>
+            <Link to="/" className="inline-block mb-6" aria-label="Shreem Lifestyle home">
+              <BrandLogo tone="light" size="lg" />
             </Link>
             <p className="text-white/60 text-sm leading-relaxed mb-6 max-w-sm">
               Premium fashion bringing together timeless heritage, rich culture, and contemporary global trends.

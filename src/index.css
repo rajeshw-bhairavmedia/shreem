@@ -16,15 +16,6 @@
 }
 
 @layer components {
-  /* Film-grain texture. A small pre-rendered tile on its own GPU layer: drawn once,
-     never repainted while scrolling. (A live SVG filter + mix-blend-mode here forced
-     the whole screen to be re-blended every frame.) */
-  .grain-overlay {
-    @apply pointer-events-none fixed inset-0 z-[100];
-    background: url('/grain.png') repeat;
-    transform: translateZ(0);
-  }
-
   .section-heading {
     @apply font-display text-4xl md:text-5xl lg:text-6xl font-black uppercase tracking-tight;
     line-height: 0.9;
@@ -146,7 +137,6 @@
 }
 
 @media print {
-  .grain-overlay,
   nav,
   footer {
     display: none !important;
