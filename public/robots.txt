@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /checkout
+Disallow: /account
+Disallow: /cart/
+Disallow: /order-confirmed
+
+Sitemap: https://www.shreemlifestyle.in/sitemap.xml

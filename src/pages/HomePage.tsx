@@ -56,7 +56,8 @@ export default function HomePage() {
           <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-display font-black text-shreem-black uppercase tracking-tight leading-[0.9] mb-6">
             {'FEEL THE CRAFT'.split(' ').map((word) => (
               <span key={word} className="hero-headline-word inline-block mr-4">
-                {word}
+                {/* Trailing space: invisible here, but makes crawlers read "FEEL THE CRAFT", not "FEELTHECRAFT". */}
+                {word}{' '}
               </span>
             ))}
           </h1>
