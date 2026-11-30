@@ -2,10 +2,10 @@
 
 The Shreem Lifestyle online store: the storefront, a Razorpay checkout, and a private admin panel.
 
-- **Storefront:** React + Vite + Tailwind
+- **Storefront:** React + Vite + Tailwind (hosted on [Vercel](https://vercel.com))
+- **Backend API:** Standalone containerized Hono service in the sibling `shreem-backend` repository (called directly over HTTPS via `VITE_API_BASE_URL`)
 - **Database, admin login and product photos:** [Supabase](https://supabase.com)
 - **Payments:** [Razorpay](https://razorpay.com) (UPI, cards, netbanking, wallets)
-- **Hosting:** [Vercel](https://vercel.com). Hosts the site and the 3 payment functions in `api/`.
 
 ## How an order works
 
@@ -86,7 +86,7 @@ You need three free accounts: Supabase, Razorpay and Vercel. Do the steps in thi
 3. **Account & Settings → Payment capture:** make sure payments are **captured automatically**. Payments that are
    only authorised get refunded to the customer after a few days.
 4. After deploying (step 3), go to **Webhooks → Add new webhook**:
-   - URL: `https://yourdomain.com/api/razorpay-webhook`
+   - URL: `https://<your-backend-domain>/api/razorpay-webhook`
    - Secret: make up a long random string and keep it for the env vars
    - Events: `payment.captured`, `order.paid`, `refund.processed` and `refund.failed`
 
@@ -97,14 +97,12 @@ You need three free accounts: Supabase, Razorpay and Vercel. Do the steps in thi
 
    | Name | Value |
    |---|---|
+   | `VITE_API_BASE_URL` | Base URL of your deployed `shreem-backend` service (e.g. `https://api.shreemlifestyle.com`) |
    | `VITE_SUPABASE_URL` | Supabase Project URL |
    | `VITE_SUPABASE_ANON_KEY` | Supabase `anon` key |
-   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase `service_role` key (**secret**) |
-   | `RAZORPAY_KEY_ID` | `rzp_test_…` (later `rzp_live_…`) |
-   | `RAZORPAY_KEY_SECRET` | Razorpay key secret (**secret**) |
-   | `RAZORPAY_WEBHOOK_SECRET` | the webhook secret you chose |
-   | `SITE_URL` | your live address, e.g. `https://shreemlifestyle.com` (used in email links) |
-   | `CRON_SECRET` | any long random string (protects the daily cart-reminder job) |
+   | `VITE_FORMSPREE_ID` | Optional Formspree form ID for contact/newsletter |
+
+   *(Server-only secrets — `SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_KEY_*`, `RESEND_API_KEY`, `CRON_SECRET`, `API_PUBLIC_URL`, `ALLOWED_ORIGINS` — live in the `shreem-backend` deployment, not in Vercel.)*
 
 3. Deploy, then connect your domain under **Settings → Domains**.
 4. Place a test order with Razorpay's test UPI ID `success@razorpay` and check it appears in `/admin`.

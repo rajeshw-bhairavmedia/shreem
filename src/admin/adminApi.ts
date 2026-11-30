@@ -1,3 +1,4 @@
+import { apiRawFetch } from '../lib/api.js'
 import { supabase, toColor, toSize, toVariant, type ColorRow, type SizeRow, type VariantRow } from '../lib/supabase.js'
 import type { ColorMaster, ProductVariant, SizeMaster } from '../types.js'
 
@@ -29,7 +30,7 @@ export async function fetchAdminColors(options: { search?: string; activeOnly?: 
     const query = params.toString() ? `?${params.toString()}` : ''
 
     const headers = await getAuthHeaders()
-    const res = await fetch(`/api/admin-colors${query}`, { headers })
+    const res = await apiRawFetch(`/api/admin-colors${query}`, { headers })
     if (res.ok) {
       const data = await res.json()
       return (data.colors as ColorRow[]).map(toColor)
@@ -54,7 +55,7 @@ export async function createAdminColor(payload: {
   isActive?: boolean
 }): Promise<ColorMaster> {
   const headers = await getAuthHeaders()
-  const res = await fetch('/api/admin-colors', {
+  const res = await apiRawFetch('/api/admin-colors', {
     method: 'POST',
     headers,
     body: JSON.stringify(payload),
@@ -88,7 +89,7 @@ export async function updateAdminColor(
   payload: { name?: string; hexCode?: string; isActive?: boolean }
 ): Promise<ColorMaster> {
   const headers = await getAuthHeaders()
-  const res = await fetch('/api/admin-colors', {
+  const res = await apiRawFetch('/api/admin-colors', {
     method: 'PATCH',
     headers,
     body: JSON.stringify({ id, ...payload }),
@@ -114,7 +115,7 @@ export async function updateAdminColor(
 
 export async function deleteAdminColor(id: string): Promise<void> {
   const headers = await getAuthHeaders()
-  const res = await fetch(`/api/admin-colors?id=${encodeURIComponent(id)}`, {
+  const res = await apiRawFetch(`/api/admin-colors?id=${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers,
   })
@@ -140,7 +141,7 @@ export async function fetchAdminSizes(options: { search?: string; activeOnly?: b
     const query = params.toString() ? `?${params.toString()}` : ''
 
     const headers = await getAuthHeaders()
-    const res = await fetch(`/api/admin-sizes${query}`, { headers })
+    const res = await apiRawFetch(`/api/admin-sizes${query}`, { headers })
     if (res.ok) {
       const data = await res.json()
       return (data.sizes as SizeRow[]).map(toSize)
@@ -164,7 +165,7 @@ export async function createAdminSize(payload: {
   isActive?: boolean
 }): Promise<SizeMaster> {
   const headers = await getAuthHeaders()
-  const res = await fetch('/api/admin-sizes', {
+  const res = await apiRawFetch('/api/admin-sizes', {
     method: 'POST',
     headers,
     body: JSON.stringify(payload),
@@ -196,7 +197,7 @@ export async function updateAdminSize(
   payload: { name?: string; isActive?: boolean }
 ): Promise<SizeMaster> {
   const headers = await getAuthHeaders()
-  const res = await fetch('/api/admin-sizes', {
+  const res = await apiRawFetch('/api/admin-sizes', {
     method: 'PATCH',
     headers,
     body: JSON.stringify({ id, ...payload }),
@@ -221,7 +222,7 @@ export async function updateAdminSize(
 
 export async function deleteAdminSize(id: string): Promise<void> {
   const headers = await getAuthHeaders()
-  const res = await fetch(`/api/admin-sizes?id=${encodeURIComponent(id)}`, {
+  const res = await apiRawFetch(`/api/admin-sizes?id=${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers,
   })
@@ -242,7 +243,7 @@ export async function deleteAdminSize(id: string): Promise<void> {
 export async function fetchAdminVariants(productId: string): Promise<ProductVariant[]> {
   try {
     const headers = await getAuthHeaders()
-    const res = await fetch(`/api/admin-variants?productId=${encodeURIComponent(productId)}`, { headers })
+    const res = await apiRawFetch(`/api/admin-variants?productId=${encodeURIComponent(productId)}`, { headers })
     if (res.ok) {
       const data = await res.json()
       return (data.variants as VariantRow[]).map(toVariant)
@@ -268,7 +269,7 @@ export async function createAdminVariant(
   sortOrder = 0
 ): Promise<ProductVariant> {
   const headers = await getAuthHeaders()
-  const res = await fetch('/api/admin-variants', {
+  const res = await apiRawFetch('/api/admin-variants', {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -311,7 +312,7 @@ export async function updateAdminVariant(
   payload: { isActive?: boolean; sortOrder?: number }
 ): Promise<ProductVariant> {
   const headers = await getAuthHeaders()
-  const res = await fetch('/api/admin-variants', {
+  const res = await apiRawFetch('/api/admin-variants', {
     method: 'PATCH',
     headers,
     body: JSON.stringify({ id: variantId, ...payload }),
@@ -341,7 +342,7 @@ export async function updateAdminVariant(
 
 export async function deleteAdminVariant(variantId: string): Promise<void> {
   const headers = await getAuthHeaders()
-  const res = await fetch(`/api/admin-variants?id=${encodeURIComponent(variantId)}`, {
+  const res = await apiRawFetch(`/api/admin-variants?id=${encodeURIComponent(variantId)}`, {
     method: 'DELETE',
     headers,
   })
@@ -361,7 +362,7 @@ export async function deleteAdminVariant(variantId: string): Promise<void> {
 
 export async function setAdminVariantStock(variantId: string, quantity: number): Promise<number> {
   const headers = await getAuthHeaders()
-  const res = await fetch('/api/admin-inventory', {
+  const res = await apiRawFetch('/api/admin-inventory', {
     method: 'PATCH',
     headers,
     body: JSON.stringify({ variantId, quantity }),
@@ -415,7 +416,7 @@ export async function fetchAdminInventorySummary(token?: string): Promise<Invent
   const headers: Record<string, string> = {}
   if (token) headers['Authorization'] = `Bearer ${token}`
 
-  const res = await fetch('/api/admin-inventory?summary=true', { headers })
+  const res = await apiRawFetch('/api/admin-inventory?summary=true', { headers })
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Failed to fetch inventory summary' }))
     throw new Error(err.error || 'Failed to fetch inventory summary')

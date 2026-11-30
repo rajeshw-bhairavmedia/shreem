@@ -5,15 +5,15 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import ProductCard from '../components/ProductCard'
 import ProductReviews, { Stars, useReviews } from '../components/ProductReviews'
 import SizeGuideModal from '../components/SizeGuideModal'
-import { MAX_QUANTITY_PER_ITEM } from '../../shared/store'
-import { site } from '../config/site'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useCatalog } from '../context/CatalogContext'
 import { useCurrency } from '../context/CurrencyContext'
+import { usePricing } from '../lib/pricing'
 import { categoryLabel } from '../lib/utils'
 
 export default function ProductPage() {
+  const { config: pricing } = usePricing()
   const { formatPrice, formatAmount, productPrice } = useCurrency()
   const { id = '' } = useParams()
   const navigate = useNavigate()
@@ -124,7 +124,7 @@ export default function ProductPage() {
       } else {
         const v = offeredForNewColor.find((v) => v.size?.name === size)
         const stock = v ? Number(v.inventory?.quantity ?? v.quantity ?? 0) : 0
-        setQuantity((q) => Math.max(1, Math.min(q, stock || 1, MAX_QUANTITY_PER_ITEM)))
+        setQuantity((q) => Math.max(1, Math.min(q, stock || 1, pricing.maxQuantityPerItem)))
       }
     }
   }
@@ -134,9 +134,9 @@ export default function ProductPage() {
     if (hasVariants) {
       const v = activeVariants.find((v) => (v.color?.name === color || !color) && v.size?.name === s)
       const stock = v ? Number(v.inventory?.quantity ?? v.quantity ?? 0) : 0
-      setQuantity((q) => Math.max(1, Math.min(q, stock || 1, MAX_QUANTITY_PER_ITEM)))
+      setQuantity((q) => Math.max(1, Math.min(q, stock || 1, pricing.maxQuantityPerItem)))
     } else {
-      setQuantity((q) => Math.max(1, Math.min(q, stockFor(s), MAX_QUANTITY_PER_ITEM)))
+      setQuantity((q) => Math.max(1, Math.min(q, stockFor(s), pricing.maxQuantityPerItem)))
     }
   }
 
@@ -151,7 +151,7 @@ export default function ProductPage() {
     : (product.sizes.length ? sizeInStock(size) : product.available)
 
   const maxQuantity = Math.min(
-    MAX_QUANTITY_PER_ITEM,
+    pricing.maxQuantityPerItem,
     hasVariants
       ? (isOffered ? currentVariantStock : 0)
       : (product.sizes.length ? stockFor(size) : Infinity),
@@ -386,7 +386,7 @@ export default function ProductPage() {
             <div className="grid grid-cols-3 gap-4 py-6 border-t border-shreem-black/10">
               <div className="text-center">
                 <Truck className="w-6 h-6 mx-auto mb-2 text-shreem-gold" />
-                <p className="text-xs text-shreem-gray">Free shipping over {formatPrice(site.freeShippingAbove)}</p>
+                <p className="text-xs text-shreem-gray">Free shipping over {formatPrice(pricing.freeShippingAbove)}</p>
               </div>
               <div className="text-center">
                 <RefreshCcw className="w-6 h-6 mx-auto mb-2 text-shreem-gold" />

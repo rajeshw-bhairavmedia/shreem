@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import LoginModal from '../components/LoginModal'
+import { apiPost } from '../lib/api'
 import { customerDb, supabaseEnabled } from '../lib/supabase'
 
 export interface CustomerProfile {
@@ -90,14 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = await customerDb.auth.getSession()
     const token = data.session?.access_token
     if (!token) throw new Error('Please sign in to continue.')
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify(body),
-    })
-    const json = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(json.error ?? 'Something went wrong. Please try again.')
-    return json as T
+    return apiPost<T>(url, body, { accessToken: token })
   }, [])
 
   const onSignedIn = useCallback(() => {

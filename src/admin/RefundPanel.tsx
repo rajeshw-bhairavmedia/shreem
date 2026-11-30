@@ -1,6 +1,7 @@
 import { RotateCcw } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Order, Refund } from '../../shared/store'
+import { apiPost } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { formatPrice } from '../lib/utils'
 import { card, formatDate, input } from './shared'
@@ -52,13 +53,11 @@ export default function RefundPanel({ order, onChange }: { order: Order; onChang
     setMessage(null)
     try {
       const { data: session } = await supabase.auth.getSession()
-      const res = await fetch('/api/admin-refund', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.session?.access_token ?? ''}` },
-        body: JSON.stringify({ orderId: order.id, amount: value, reason }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error ?? 'Refund failed.')
+      await apiPost(
+        '/api/admin-refund',
+        { orderId: order.id, amount: value, reason },
+        { accessToken: session.session?.access_token ?? '', fallbackError: 'Refund failed.' },
+      )
 
       let note = `Refund of ${formatPrice(value)} sent to Razorpay.`
       if (cancelToo && canCancel && isFull) {
