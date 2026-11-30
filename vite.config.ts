@@ -1,5 +1,19 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { headTags, SEO_BLOCK, seoBlock, seoFor } from './shared/seo'
+
+/**
+ * Writes the home page's SEO tags into index.html. Vercel serves "/" straight
+ * from this file (static files come before rewrites), so it must already be
+ * right; every other page gets its own tags from api/page.ts, which replaces
+ * the same marked block.
+ */
+function homeSeo(): Plugin {
+  return {
+    name: 'home-seo',
+    transformIndexHtml: (html) => html.replace(SEO_BLOCK, () => seoBlock(headTags(seoFor('/', ''), '/'))),
+  }
+}
 
 /**
  * Runs the Vercel functions in api/ inside the Vite dev server, so
@@ -46,6 +60,6 @@ export default defineConfig(({ mode }) => {
   // Make .env values (including server secrets) available to the api/ functions.
   Object.assign(process.env, loadEnv(mode, process.cwd(), ''))
   return {
-    plugins: [react(), localApi()],
+    plugins: [react(), localApi(), homeSeo()],
   }
 })

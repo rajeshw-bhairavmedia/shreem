@@ -5,6 +5,7 @@ import Footer from './components/Footer'
 import Navbar from './components/Navbar'
 import ScrollToTop from './components/ScrollToTop'
 import SearchOverlay from './components/SearchOverlay'
+import SeoManager from './components/SeoManager'
 import TawkToWidget from './components/TawkToWidget'
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
@@ -35,6 +36,7 @@ function Store() {
       <CartProvider>
       <AuthProvider>
         <div className="relative min-h-screen bg-shreem-cream">
+          <SeoManager />
           <Navbar onSearch={() => setSearchOpen(true)} />
           <main>
             <Routes>
