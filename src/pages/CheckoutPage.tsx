@@ -1,12 +1,13 @@
 import { Check, Lock, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { shippingFor } from '../../shared/store'
 import AddressFields from '../components/AddressFields'
 import { site } from '../config/site'
 import { useAuth } from '../context/AuthContext'
 import { getCartId, useCart } from '../context/CartContext'
 import { useCatalog } from '../context/CatalogContext'
+import { apiPost } from '../lib/api'
+import { shippingFor, usePricingConfig } from '../lib/pricing'
 import { loadRazorpay, openRazorpay, type RazorpayResponse } from '../lib/razorpay'
 import { supabaseEnabled } from '../lib/supabase'
 import { useCurrency } from '../context/CurrencyContext'
@@ -37,18 +38,8 @@ function loadLastAddress(): AddressInput {
 const inputClass =
   'w-full h-12 px-4 rounded-lg border border-shreem-black/10 bg-white text-sm focus:outline-none focus:border-shreem-gold transition-colors'
 
-async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error ?? 'Something went wrong. Please try again.')
-  return data as T
-}
-
 export default function CheckoutPage() {
+  const { config: pricing } = usePricingConfig()
   const { lines, subtotal, clear } = useCart()
   const { formatPrice, formatAmount, productPrice, converted, country } = useCurrency()
   const { getProduct } = useCatalog()
@@ -86,15 +77,11 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (!supabaseEnabled || !lines.length || !email) return
     const t = setTimeout(() => {
-      fetch('/api/cart-reminder', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: getCartId(),
-          email,
-          name: shipTo.full_name,
-          items: lines.map((l) => ({ slug: l.productId, size: l.size ?? '', color: l.color ?? '', quantity: l.quantity })),
-        }),
+      apiPost('/api/cart-reminder', {
+        id: getCartId(),
+        email,
+        name: shipTo.full_name,
+        items: lines.map((l) => ({ slug: l.productId, size: l.size ?? '', color: l.color ?? '', quantity: l.quantity })),
       }).catch(() => {})
     }, 1500)
     return () => clearTimeout(t)
@@ -133,7 +120,7 @@ export default function CheckoutPage() {
 
   const items = lines.map((l) => ({ slug: l.productId, size: l.size ?? '', color: l.color ?? '', quantity: l.quantity }))
   const discount = coupon?.discount ?? 0
-  const shipping = shippingFor(subtotal - discount)
+  const shipping = shippingFor(subtotal - discount, pricing)
   const total = subtotal - discount + shipping
   // Summary in the shopper's currency (admin-set prices where available); payment is in rupees.
   const unitAmount = (l: (typeof lines)[number]) => productPrice(getProduct(l.productId) ?? { price: l.price }).price
@@ -145,7 +132,7 @@ export default function CheckoutPage() {
     setApplying(true)
     setCouponError(null)
     try {
-      setCoupon(await postJson<{ code: string; discount: number }>('/api/apply-coupon', { code: couponInput, items }))
+      setCoupon(await apiPost<{ code: string; discount: number }>('/api/apply-coupon', { code: couponInput, items }))
     } catch (err) {
       setCoupon(null)
       setCouponError(err instanceof Error ? err.message : 'Could not apply this coupon.')
@@ -197,7 +184,7 @@ export default function CheckoutPage() {
 
       const onPaid = async (response: RazorpayResponse) => {
         try {
-          const confirmed = await postJson<{ orderNumber: string; email: string }>('/api/verify-payment', response)
+          const confirmed = await apiPost<{ orderNumber: string; email: string }>('/api/verify-payment', response)
           clear()
           navigate(`/order-confirmed?order=${confirmed.orderNumber}`, { replace: true, state: { email: confirmed.email } })
         } catch (err) {

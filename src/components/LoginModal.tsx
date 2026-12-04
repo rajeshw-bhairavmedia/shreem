@@ -2,6 +2,7 @@ import { ArrowLeft, Mail, ShieldCheck, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '../context/AuthContext'
+import { apiPost } from '../lib/api'
 import { customerDb } from '../lib/supabase'
 
 const CODE_LENGTH = 6
@@ -74,13 +75,11 @@ export default function LoginModal({ open, reason, onClose, onSignedIn }: Props)
     setError(null)
     setNotice(null)
     try {
-      const res = await fetch('/api/send-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: address }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error ?? 'Could not send the code. Please try again.')
+      const data = await apiPost<{ ok?: boolean; resendAfter?: number }>(
+        '/api/send-otp',
+        { email: address },
+        { fallbackError: 'Could not send the code. Please try again.' },
+      )
       setEmail(address)
       setCode('')
       setStep('code')
