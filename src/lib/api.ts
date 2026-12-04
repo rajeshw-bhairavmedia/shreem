@@ -7,8 +7,6 @@
  *   against the same origin (Vercel serverless functions) as a rollback path.
  */
 
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
-
 export type ApiMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE'
 
 export interface ApiRequestOptions {
@@ -16,48 +14,89 @@ export interface ApiRequestOptions {
   body?: unknown
   /** Optional Supabase Bearer token (customer or admin, passed explicitly by caller). */
   token?: string
+  /** Alias for `token` used by legacy/Phase 0 callers and tests. */
+  accessToken?: string
   headers?: Record<string, string>
+  /** Optional override for `VITE_API_BASE_URL` (useful in tests). */
+  baseUrl?: string
   /** Error message used when the server returns a non-OK response without a JSON `error` field. */
   fallbackError?: string
   signal?: AbortSignal
+  /** Optional custom `fetch` implementation (useful in tests). */
+  fetchImpl?: typeof fetch
 }
 
 const DEFAULT_ERROR = 'Something went wrong. Please try again.'
 
-/** Resolves an `/api/*` path against `VITE_API_BASE_URL`, or preserves a relative path when unset. */
-export function apiUrl(path: string): string {
+export function getApiBaseUrl(override?: string): string {
+  const raw =
+    override ?? (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_API_BASE_URL : '') ?? ''
+  return raw.trim().replace(/\/+$/, '')
+}
+
+export const API_BASE_URL = getApiBaseUrl()
+
+/** Resolves an `/api/*` path against `VITE_API_BASE_URL` (or `baseUrl` override), or preserves a relative path when unset. */
+export function buildApiUrl(path: string, baseUrl?: string): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
-  return API_BASE_URL ? `${API_BASE_URL}${normalizedPath}` : normalizedPath
+  const base = getApiBaseUrl(baseUrl)
+  return base ? `${base}${normalizedPath}` : normalizedPath
+}
+
+/** Alias for `buildApiUrl` matching the Cloud Run staging client API. */
+export function apiUrl(path: string, baseUrl?: string): string {
+  return buildApiUrl(path, baseUrl)
+}
+
+export function apiRawFetch(
+  path: string,
+  init: RequestInit = {},
+  options: ApiRequestOptions = {},
+): Promise<Response> {
+  const headers = new Headers(init.headers)
+  if (options.headers) {
+    for (const [k, v] of Object.entries(options.headers)) headers.set(k, v)
+  }
+  const bearer = options.token ?? options.accessToken
+  if (bearer) {
+    headers.set('Authorization', `Bearer ${bearer}`)
+  }
+  if (init.body !== undefined && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+  const doFetch = options.fetchImpl ?? fetch
+  return doFetch(buildApiUrl(path, options.baseUrl), {
+    ...init,
+    signal: options.signal ?? init.signal,
+    headers,
+  })
 }
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, token, headers = {}, fallbackError = DEFAULT_ERROR, signal } = options
-
-  const reqHeaders: Record<string, string> = { ...headers }
-  if (body !== undefined && !reqHeaders['Content-Type']) {
-    reqHeaders['Content-Type'] = 'application/json'
-  }
-  if (token) {
-    reqHeaders.Authorization = `Bearer ${token}`
-  }
-
-  const res = await fetch(apiUrl(path), {
-    method,
-    headers: reqHeaders,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    signal,
-  })
+  const { method = 'GET', body, fallbackError = DEFAULT_ERROR } = options
+  const res = await apiRawFetch(
+    path,
+    {
+      method,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    },
+    options,
+  )
 
   const data = (await res.json().catch(() => ({}))) as { error?: unknown }
   if (!res.ok) {
-    const message = typeof data.error === 'string' && data.error ? data.error : fallbackError
+    const message =
+      typeof data.error === 'string' && data.error.trim() ? data.error : fallbackError
     throw new Error(message)
   }
 
   return data as T
 }
 
-export function apiGet<T>(path: string, options?: Omit<ApiRequestOptions, 'method' | 'body'>): Promise<T> {
+export function apiGet<T>(
+  path: string,
+  options?: Omit<ApiRequestOptions, 'method' | 'body'>,
+): Promise<T> {
   return apiRequest<T>(path, { ...options, method: 'GET' })
 }
 
@@ -77,6 +116,9 @@ export function apiPatch<T>(
   return apiRequest<T>(path, { ...options, method: 'PATCH', body })
 }
 
-export function apiDelete<T>(path: string, options?: Omit<ApiRequestOptions, 'method' | 'body'>): Promise<T> {
+export function apiDelete<T>(
+  path: string,
+  options?: Omit<ApiRequestOptions, 'method' | 'body'>,
+): Promise<T> {
   return apiRequest<T>(path, { ...options, method: 'DELETE' })
 }

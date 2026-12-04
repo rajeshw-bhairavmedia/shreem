@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import type { SavedCartItem } from '../../shared/store'
 import { setCartId, useCart } from '../context/CartContext'
 import { apiGet } from '../lib/api'
-import { apiGet } from '../lib/api'
 
 /** Opened from the cart reminder email: puts the saved items back in the cart and goes to checkout. */
 export default function RestoreCartPage() {
@@ -15,13 +14,10 @@ export default function RestoreCartPage() {
 
   useEffect(() => {
     let cancelled = false
-    fetch(`/api/cart-reminder?action=restore&id=${encodeURIComponent(id)}`)
-      .then(async (res) => {
-        const data = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(data.error ?? 'This cart link has expired.')
-        return data.items as SavedCartItem[]
-      })
-      .then((items) => {
+    apiGet<{ items: SavedCartItem[] }>(`/api/cart-reminder?action=restore&id=${encodeURIComponent(id)}`, {
+      fallbackError: 'This cart link has expired.',
+    })
+      .then(({ items }) => {
         if (cancelled) return
         replaceLines(
           items.map((i) => ({
