@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
-import { apiGet, type ApiRequestOptions } from './api.js'
+import { FREE_SHIPPING_ABOVE, MAX_QUANTITY_PER_ITEM, SHIPPING_FEE } from '../../shared/store'
+import { apiGet } from './api'
 
 export interface GstRateTier {
+  /** Inclusive upper unit-price threshold (₹), or null for everything above the previous tier. */
   threshold: number | null
+  /** GST rate percentage (e.g. 5 or 18). */
   rate: number
 }
 
@@ -13,174 +16,156 @@ export interface PricingConfig {
   gstRates: GstRateTier[]
 }
 
-export type PricingSource = 'live' | 'cache' | 'estimated'
+export type PricingSource = 'live' | 'cached' | 'fallback'
 
 export interface PricingResult {
   config: PricingConfig
   source: PricingSource
 }
 
-export const PRICING_CACHE_KEY = 'shreem-pricing-config-v1'
+const STORAGE_KEY = 'shreem-pricing-config'
 
 /**
- * Display-only fallback values used ONLY when both the backend and sessionStorage
- * cache are unavailable. Never used as checkout authority.
+ * Static estimated fallback for storefront display only.
+ * Do not use fallback GST tiers for official tax invoices.
  */
-export const ESTIMATED_PRICING_FALLBACK: PricingConfig = {
-  freeShippingAbove: 999,
-  shippingFee: 99,
-  maxQuantityPerItem: 10,
+export const FALLBACK_PRICING_CONFIG: PricingConfig = {
+  freeShippingAbove: FREE_SHIPPING_ABOVE,
+  shippingFee: SHIPPING_FEE,
+  maxQuantityPerItem: MAX_QUANTITY_PER_ITEM,
   gstRates: [
     { threshold: 2500, rate: 5 },
     { threshold: null, rate: 18 },
   ],
 }
 
-export function isValidPricingConfig(value: unknown): value is PricingConfig {
-  if (!value || typeof value !== 'object') return false
-  const v = value as Record<string, unknown>
-  if (
-    typeof v.freeShippingAbove !== 'number' ||
-    typeof v.shippingFee !== 'number' ||
-    typeof v.maxQuantityPerItem !== 'number' ||
-    !Array.isArray(v.gstRates) ||
-    v.gstRates.length === 0
-  ) {
-    return false
-  }
-  return v.gstRates.every(
-    (t) =>
-      t &&
-      typeof t === 'object' &&
-      ((t as Record<string, unknown>).threshold === null ||
-        typeof (t as Record<string, unknown>).threshold === 'number') &&
-      typeof (t as Record<string, unknown>).rate === 'number',
+let liveConfig: PricingConfig | null = null
+let inflight: Promise<PricingResult> | null = null
+
+function isValidGstTier(raw: unknown): raw is GstRateTier {
+  if (!raw || typeof raw !== 'object') return false
+  const tier = raw as Record<string, unknown>
+  const validThreshold = tier.threshold === null || (typeof tier.threshold === 'number' && Number.isFinite(tier.threshold) && tier.threshold >= 0)
+  const validRate = typeof tier.rate === 'number' && Number.isFinite(tier.rate) && tier.rate >= 0
+  return validThreshold && validRate
+}
+
+function isValidPricingConfig(raw: unknown): raw is PricingConfig {
+  if (!raw || typeof raw !== 'object') return false
+  const cfg = raw as Record<string, unknown>
+  return (
+    typeof cfg.freeShippingAbove === 'number' &&
+    Number.isFinite(cfg.freeShippingAbove) &&
+    cfg.freeShippingAbove >= 0 &&
+    typeof cfg.shippingFee === 'number' &&
+    Number.isFinite(cfg.shippingFee) &&
+    cfg.shippingFee >= 0 &&
+    typeof cfg.maxQuantityPerItem === 'number' &&
+    Number.isInteger(cfg.maxQuantityPerItem) &&
+    cfg.maxQuantityPerItem >= 1 &&
+    Array.isArray(cfg.gstRates) &&
+    cfg.gstRates.length > 0 &&
+    cfg.gstRates.every(isValidGstTier)
   )
 }
 
-export interface StorageLike {
-  getItem(key: string): string | null
-  setItem(key: string, value: string): void
-}
-
-function defaultStorage(): StorageLike | null {
+function readCachedConfig(): PricingConfig | null {
   try {
-    return typeof sessionStorage !== 'undefined' ? sessionStorage : null
-  } catch {
-    return null
-  }
-}
-
-export function readCachedPricing(storage: StorageLike | null = defaultStorage()): PricingConfig | null {
-  if (!storage) return null
-  try {
-    const raw = storage.getItem(PRICING_CACHE_KEY)
+    const raw = sessionStorage.getItem(STORAGE_KEY)
     if (!raw) return null
-    const parsed = JSON.parse(raw)
+    const parsed: unknown = JSON.parse(raw)
     return isValidPricingConfig(parsed) ? parsed : null
   } catch {
     return null
   }
 }
 
-export function writeCachedPricing(config: PricingConfig, storage: StorageLike | null = defaultStorage()): void {
-  if (!storage) return
+function writeCachedConfig(config: PricingConfig): void {
   try {
-    storage.setItem(PRICING_CACHE_KEY, JSON.stringify(config))
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(config))
   } catch {
-    // Ignore storage quota / private mode errors.
+    // Storage may be unavailable in private browsing or restricted contexts.
   }
 }
 
 /**
- * Fallback order:
- * 1. Live fetch from GET /api/config/pricing (and cache in sessionStorage)
- * 2. Last successful response from sessionStorage cache
- * 3. Static display-only fallback (marked source: 'estimated')
+ * Returns the best synchronously available pricing config:
+ * 1. Live config already fetched in this session
+ * 2. Last successful response from `sessionStorage`
+ * 3. Static estimated fallback for storefront display
  */
-export async function loadPricingConfig(
-  options: { storage?: StorageLike | null; apiOptions?: ApiRequestOptions } = {},
-): Promise<PricingResult> {
-  const storage = options.storage !== undefined ? options.storage : defaultStorage()
-  try {
-    const live = await apiGet<unknown>('/api/config/pricing', options.apiOptions)
-    if (isValidPricingConfig(live)) {
-      writeCachedPricing(live, storage)
-      return { config: live, source: 'live' }
-    }
-  } catch {
-    // Fall through to cache / estimated fallback.
-  }
-
-  const cached = readCachedPricing(storage)
-  if (cached) {
-    return { config: cached, source: 'cache' }
-  }
-
-  return { config: ESTIMATED_PRICING_FALLBACK, source: 'estimated' }
+export function getInitialPricingConfig(): PricingResult {
+  if (liveConfig) return { config: liveConfig, source: 'live' }
+  const cached = readCachedConfig()
+  if (cached) return { config: cached, source: 'cached' }
+  return { config: FALLBACK_PRICING_CONFIG, source: 'fallback' }
 }
 
-/** Shipping is charged on the amount after any coupon discount. */
-export function shippingFor(subtotal: number, config: PricingConfig): number {
-  return subtotal === 0 || subtotal >= config.freeShippingAbove ? 0 : config.shippingFee
-}
+/**
+ * Fetches live pricing configuration from `GET /api/config/pricing` with fallback order:
+ * 1. Live backend response
+ * 2. Last successful response from `sessionStorage`
+ * 3. Static estimated fallback
+ */
+export function loadPricingConfig(): Promise<PricingResult> {
+  if (liveConfig) return Promise.resolve({ config: liveConfig, source: 'live' })
+  if (inflight) return inflight
 
-export function gstRateFor(unitPrice: number, config: PricingConfig): number {
-  for (const tier of config.gstRates) {
-    if (tier.threshold === null || unitPrice <= tier.threshold) {
-      return tier.rate
-    }
-  }
-  return config.gstRates[config.gstRates.length - 1].rate
-}
-
-let inFlightPricing: Promise<PricingResult> | null = null
-let resolvedPricing: PricingResult | null = null
-
-export function resetPricingClientState(): void {
-  inFlightPricing = null
-  resolvedPricing = null
-}
-
-function getSharedPricing(): Promise<PricingResult> {
-  if (resolvedPricing?.source === 'live') return Promise.resolve(resolvedPricing)
-  if (!inFlightPricing) {
-    inFlightPricing = loadPricingConfig().then((result) => {
-      resolvedPricing = result
-      inFlightPricing = null
-      return result
+  inflight = apiGet<unknown>('/api/config/pricing')
+    .then((data): PricingResult => {
+      if (!isValidPricingConfig(data)) {
+        throw new Error('Invalid pricing configuration response.')
+      }
+      liveConfig = data
+      writeCachedConfig(data)
+      return { config: data, source: 'live' }
     })
-  }
-  return inFlightPricing
+    .catch((): PricingResult => {
+      const cached = readCachedConfig()
+      if (cached) return { config: cached, source: 'cached' }
+      return { config: FALLBACK_PRICING_CONFIG, source: 'fallback' }
+    })
+    .finally(() => {
+      inflight = null
+    })
+
+  return inflight
 }
 
-export function usePricing(): {
-  config: PricingConfig
-  source: PricingSource
-  loading: boolean
-} {
-  const [state, setState] = useState<{ config: PricingConfig; source: PricingSource; loading: boolean }>(() => {
-    if (resolvedPricing) {
-      return { config: resolvedPricing.config, source: resolvedPricing.source, loading: false }
-    }
-    const cached = readCachedPricing()
-    if (cached) {
-      return { config: cached, source: 'cache', loading: true }
-    }
-    return { config: ESTIMATED_PRICING_FALLBACK, source: 'estimated', loading: true }
-  })
+/** React hook for storefront pricing display (starts with cached/fallback, upgrades to live). */
+export function usePricingConfig(): PricingResult {
+  const [result, setResult] = useState<PricingResult>(getInitialPricingConfig)
 
   useEffect(() => {
     let cancelled = false
-    getSharedPricing().then((result) => {
-      if (!cancelled) {
-        setState({ config: result.config, source: result.source, loading: false })
-      }
+    loadPricingConfig().then((next) => {
+      if (!cancelled) setResult(next)
     })
     return () => {
       cancelled = true
     }
   }, [])
 
-  return state
+  return result
+}
+
+/** Shipping is charged on the amount after any coupon discount. Matches backend `shippingFor`. */
+export function shippingFor(
+  subtotal: number,
+  config: Pick<PricingConfig, 'freeShippingAbove' | 'shippingFee'> = FALLBACK_PRICING_CONFIG,
+): number {
+  return subtotal === 0 || subtotal >= config.freeShippingAbove ? 0 : config.shippingFee
+}
+
+/**
+ * Resolves GST rate (%) from a tier table. Matches backend `gstRateFor`.
+ * For official tax invoices, only pass verified/live `gstRates` — never estimated fallback rates.
+ */
+export function gstRateFor(unitPrice: number, gstRates: readonly GstRateTier[]): number {
+  for (const tier of gstRates) {
+    if (tier.threshold === null || unitPrice <= tier.threshold) {
+      return tier.rate
+    }
+  }
+  return gstRates[gstRates.length - 1].rate
 }

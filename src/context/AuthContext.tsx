@@ -91,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = await customerDb.auth.getSession()
     const token = data.session?.access_token
     if (!token) throw new Error('Please sign in to continue.')
-    return apiPost<T>(url, body, { accessToken: token })
+    return apiPost<T>(url, body, { token })
   }, [])
 
   const onSignedIn = useCallback(() => {

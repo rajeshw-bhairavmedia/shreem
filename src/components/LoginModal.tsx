@@ -75,7 +75,7 @@ export default function LoginModal({ open, reason, onClose, onSignedIn }: Props)
     setError(null)
     setNotice(null)
     try {
-      const data = await apiPost<{ ok: boolean; resendAfter?: number }>(
+      const data = await apiPost<{ ok?: boolean; resendAfter?: number }>(
         '/api/send-otp',
         { email: address },
         { fallbackError: 'Could not send the code. Please try again.' },

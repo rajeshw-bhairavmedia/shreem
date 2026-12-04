@@ -5,10 +5,10 @@ import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useCatalog } from '../context/CatalogContext'
 import { useCurrency } from '../context/CurrencyContext'
-import { shippingFor, usePricing } from '../lib/pricing'
+import { shippingFor, usePricingConfig } from '../lib/pricing'
 
 export default function CartDrawer() {
-  const { config: pricing } = usePricing()
+  const { config: pricing } = usePricingConfig()
   const { formatPrice, formatAmount, productPrice } = useCurrency()
   const { lines, isOpen, closeCart, setQuantity, removeLine, subtotal } = useCart()
   const { getProduct } = useCatalog()

@@ -56,7 +56,7 @@ export default function RefundPanel({ order, onChange }: { order: Order; onChang
       await apiPost(
         '/api/admin-refund',
         { orderId: order.id, amount: value, reason },
-        { accessToken: session.session?.access_token ?? '', fallbackError: 'Refund failed.' },
+        { token: session.session?.access_token, fallbackError: 'Refund failed.' },
       )
 
       let note = `Refund of ${formatPrice(value)} sent to Razorpay.`

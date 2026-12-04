@@ -6,8 +6,6 @@ import { site } from '../config/site'
 import { useAuth } from '../context/AuthContext'
 import { getCartId, useCart } from '../context/CartContext'
 import { useCatalog } from '../context/CatalogContext'
-import { apiPost } from '../lib/api'
-import { shippingFor, usePricing } from '../lib/pricing'
 import { loadRazorpay, openRazorpay, type RazorpayResponse } from '../lib/razorpay'
 import { supabaseEnabled } from '../lib/supabase'
 import { useCurrency } from '../context/CurrencyContext'
@@ -39,7 +37,7 @@ const inputClass =
   'w-full h-12 px-4 rounded-lg border border-shreem-black/10 bg-white text-sm focus:outline-none focus:border-shreem-gold transition-colors'
 
 export default function CheckoutPage() {
-  const { config: pricing } = usePricing()
+  const { config: pricing } = usePricingConfig()
   const { lines, subtotal, clear } = useCart()
   const { formatPrice, formatAmount, productPrice, converted, country } = useCurrency()
   const { getProduct } = useCatalog()
@@ -81,13 +79,7 @@ export default function CheckoutPage() {
         id: getCartId(),
         email,
         name: shipTo.full_name,
-        items: lines.map((l) => ({
-          slug: l.productId,
-          size: l.size ?? '',
-          color: l.color ?? '',
-          quantity: l.quantity,
-          variantId: l.variantId,
-        })),
+        items: lines.map((l) => ({ slug: l.productId, size: l.size ?? '', color: l.color ?? '', quantity: l.quantity })),
       }).catch(() => {})
     }, 1500)
     return () => clearTimeout(t)
@@ -145,6 +137,7 @@ export default function CheckoutPage() {
     setCouponError(null)
     try {
       setCoupon(await apiPost<{ code: string; discount: number }>('/api/apply-coupon', { code: couponInput, items }))
+      setCoupon(await apiPost<{ code: string; discount: number }>('/api/apply-coupon', { code: couponInput, items }))
     } catch (err) {
       setCoupon(null)
       setCouponError(err instanceof Error ? err.message : 'Could not apply this coupon.')
@@ -196,6 +189,7 @@ export default function CheckoutPage() {
 
       const onPaid = async (response: RazorpayResponse) => {
         try {
+          const confirmed = await apiPost<{ orderNumber: string; email: string }>('/api/verify-payment', response)
           const confirmed = await apiPost<{ orderNumber: string; email: string }>('/api/verify-payment', response)
           clear()
           navigate(`/order-confirmed?order=${confirmed.orderNumber}`, { replace: true, state: { email: confirmed.email } })
