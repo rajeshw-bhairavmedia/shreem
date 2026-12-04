@@ -6,7 +6,7 @@ import {
   isValidCanonicalSku,
   isValidSku,
   CANONICAL_SKU_REGEX,
-} from '../api/_lib/sku.ts'
+} from '../legacy-api/_lib/sku.ts'
 
 test('SKU Architecture & Generation (TD-07)', async (t) => {
   await t.test('constructs authoritative canonical SKU format: PRODUCT_CODE-COLOR_CODE-SIZE_CODE', () => {

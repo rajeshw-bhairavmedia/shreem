@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import { handleGetInventory } from '../api/admin-inventory.js'
+import { handleGetInventory } from '../legacy-api/admin-inventory.js'
 
 test('Phase 8: Dashboard and Remaining Application Dependencies', async (t) => {
   await t.test('dashboard stock reporting derives low-stock alerts and totals from variant_inventory', () => {

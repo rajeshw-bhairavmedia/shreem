@@ -5,14 +5,14 @@ import {
   handleCreateColor,
   handleUpdateColor,
   handleDeleteColor,
-} from '../api/admin-colors.ts'
+} from '../legacy-api/admin-colors.ts'
 import {
   handleGetSizes,
   handleCreateSize,
   handleUpdateSize,
   handleDeleteSize,
-} from '../api/admin-sizes.ts'
-import { HttpError } from '../api/_lib/http.ts'
+} from '../legacy-api/admin-sizes.ts'
+import { HttpError } from '../legacy-api/_lib/http.ts'
 import { toColor, toSize, type ColorRow, type SizeRow } from '../src/lib/supabase.ts'
 
 // Helpers

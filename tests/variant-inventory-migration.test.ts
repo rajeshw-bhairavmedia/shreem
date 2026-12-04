@@ -120,7 +120,7 @@ test('variant-inventory migration: preservation of variant_inventory and safety 
 })
 
 test('codebase: no stale references in active code or migrations', async () => {
-  const dirsToScan = ['api', 'src', 'supabase/migrations']
+  const dirsToScan = ['legacy-api', 'src', 'supabase/migrations']
   const forbiddenPatterns = ['inventory_movements', 'adjust_variant_inventory']
 
   function scanDir(dir: string, fileList: string[] = []): string[] {

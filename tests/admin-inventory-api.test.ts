@@ -5,8 +5,8 @@ import {
   handleUpdateInventory,
   handleInventoryAction,
   type AdminInventoryHandlerDeps,
-} from '../api/admin-inventory.js'
-import { HttpError } from '../api/_lib/http.js'
+} from '../legacy-api/admin-inventory.js'
+import { HttpError } from '../legacy-api/_lib/http.js'
 
 function makeRequest(
   method: string,

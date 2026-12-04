@@ -8,7 +8,7 @@ import {
   getVariantStock,
   isVariantInStock,
 } from '../src/lib/cart-migration.ts'
-import { priceCart, parseItems } from '../api/_lib/cart.ts'
+import { priceCart, parseItems } from '../legacy-api/_lib/cart.ts'
 import type { CartLine, Product, ProductVariant } from '../src/types.ts'
 
 test('Phase 6 — Storefront and Product Catalogue Migration (TD-12)', async (t) => {

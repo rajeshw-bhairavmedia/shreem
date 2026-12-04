@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { formatProductCode } from '../api/_lib/product-code.ts'
-import { constructSku } from '../api/_lib/sku.ts'
-import { setVariantInventory } from '../api/_lib/inventory.ts'
-import { priceCart, type CartItemInput } from '../api/_lib/cart.ts'
-import { createOrder, finalizePayment, cancelOrder } from '../api/_lib/orders.ts'
+import { formatProductCode } from '../legacy-api/_lib/product-code.ts'
+import { constructSku } from '../legacy-api/_lib/sku.ts'
+import { setVariantInventory } from '../legacy-api/_lib/inventory.ts'
+import { priceCart, type CartItemInput } from '../legacy-api/_lib/cart.ts'
+import { createOrder, finalizePayment, cancelOrder } from '../legacy-api/_lib/orders.ts'
 import { toProduct } from '../src/lib/supabase.ts'
-import { HttpError } from '../api/_lib/http.ts'
+import { HttpError } from '../legacy-api/_lib/http.ts'
 import type { ProductRow } from '../shared/store.ts'
 
 test('Phase 10 — End-to-End Customer Purchase Lifecycle (TD-19 19.8, TD-20)', async (t) => {

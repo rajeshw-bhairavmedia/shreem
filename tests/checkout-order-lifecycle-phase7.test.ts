@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createOrder, finalizePayment, cancelOrder } from '../api/_lib/orders.ts'
-import { handleDeleteVariant } from '../api/admin-variants.ts'
-import { HttpError } from '../api/_lib/http.ts'
+import { createOrder, finalizePayment, cancelOrder } from '../legacy-api/_lib/orders.ts'
+import { handleDeleteVariant } from '../legacy-api/admin-variants.ts'
+import { HttpError } from '../legacy-api/_lib/http.ts'
 import type { Order } from '../shared/store.ts'
 
 test('Phase 7 — Checkout and Order Lifecycle (TD-14)', async (t) => {

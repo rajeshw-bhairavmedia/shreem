@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { toProduct, type ProductRow } from '../src/lib/supabase.ts'
-import { priceCart } from '../api/_lib/cart.ts'
+import { priceCart } from '../legacy-api/_lib/cart.ts'
 
 test('Phase 9 — Final Dependency & Legacy Column Retirement Verification', async (t) => {
   await t.test('toProduct successfully maps rows without legacy stock, sizes, and colors', () => {
@@ -163,7 +163,7 @@ test('Phase 9 — Final Dependency & Legacy Column Retirement Verification', asy
     const fsPromises = (await import('node:fs/promises')).default
     const pathMod = await import('node:path')
 
-    const searchDirs = ['src', 'api', 'supabase/migrations']
+    const searchDirs = ['src', 'legacy-api', 'supabase/migrations']
     const forbiddenPattern = /update\s+(public\.)?products\s+set[\s\S]*?stock\s*=/i
 
     for (const dir of searchDirs) {

@@ -10,7 +10,7 @@ import {
   normalizeColorCode,
   normalizeProductPrefix,
   normalizeSizeCode,
-} from '../api/_lib/sku.ts'
+} from '../legacy-api/_lib/sku.ts'
 
 test('normalizeProductPrefix', async (t) => {
   await t.test('normalizes standard hyphenated slugs to first 8 alphanumeric chars', () => {

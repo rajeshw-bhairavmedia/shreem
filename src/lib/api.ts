@@ -28,6 +28,36 @@ export interface ApiRequestOptions {
 
 const DEFAULT_ERROR = 'Something went wrong. Please try again.'
 
+/**
+ * Validates that `VITE_API_BASE_URL` is a non-empty absolute HTTPS URL.
+ * Used as a fail-fast guard for production builds and production runtime.
+ */
+export function validateProductionApiBaseUrl(raw: string | undefined): string {
+  const trimmed = (raw ?? '').trim()
+  if (!trimmed) {
+    throw new Error(
+      'Missing required environment variable VITE_API_BASE_URL for production build. Set it to an absolute HTTPS backend URL (e.g. your Google Cloud Run service URL).',
+    )
+  }
+
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    throw new Error(
+      `Invalid VITE_API_BASE_URL "${trimmed}": must be an absolute HTTPS URL.`,
+    )
+  }
+
+  if (parsed.protocol !== 'https:' || !parsed.hostname) {
+    throw new Error(
+      `Invalid VITE_API_BASE_URL "${trimmed}": production builds require an absolute HTTPS URL.`,
+    )
+  }
+
+  return trimmed.replace(/\/+$/, '')
+}
+
 export function getApiBaseUrl(override?: string): string {
   const raw =
     override ?? (typeof import.meta !== 'undefined' ? import.meta.env?.VITE_API_BASE_URL : '') ?? ''
@@ -36,10 +66,13 @@ export function getApiBaseUrl(override?: string): string {
 
 export const API_BASE_URL = getApiBaseUrl()
 
-/** Resolves an `/api/*` path against `VITE_API_BASE_URL` (or `baseUrl` override), or preserves a relative path when unset. */
+/** Resolves an `/api/*` path against `VITE_API_BASE_URL` (or `baseUrl` override), or preserves a relative path in local development when unset. */
 export function buildApiUrl(path: string, baseUrl?: string): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
-  const base = getApiBaseUrl(baseUrl)
+  const base =
+    baseUrl === undefined && typeof import.meta !== 'undefined' && import.meta.env?.PROD
+      ? validateProductionApiBaseUrl(import.meta.env.VITE_API_BASE_URL)
+      : getApiBaseUrl(baseUrl)
   return base ? `${base}${normalizedPath}` : normalizedPath
 }
 

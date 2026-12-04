@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { finalizePayment, cancelOrder } from '../api/_lib/orders.ts'
-import { HttpError } from '../api/_lib/http.ts'
+import { finalizePayment, cancelOrder } from '../legacy-api/_lib/orders.ts'
+import { HttpError } from '../legacy-api/_lib/http.ts'
 
 test('Phase 10 — Concurrency and Race Conditions (TD-18, TD-19 19.5, 19.6)', async (t) => {
   await t.test('18.1: High concurrency stock deduction prevents overselling (no negative stock)', async () => {

@@ -13,5 +13,5 @@
     "noUnusedParameters": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "api", "shared", "vite.config.ts"]
+  "include": ["src", "legacy-api", "shared", "vite.config.ts"]
 }

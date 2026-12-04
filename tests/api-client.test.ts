@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { apiDelete, apiGet, apiPatch, apiPost, buildApiUrl } from '../src/lib/api.js'
+import {
+  apiDelete,
+  apiGet,
+  apiPatch,
+  apiPost,
+  buildApiUrl,
+  validateProductionApiBaseUrl,
+} from '../src/lib/api.js'
 
 test('src/lib/api.ts central API client', async (t) => {
   await t.test('buildApiUrl joins base URL and normalizes slashes', () => {
@@ -57,5 +64,16 @@ test('src/lib/api.ts central API client', async (t) => {
       () => apiGet('/api/cart-reminder', { fetchImpl: nonJsonErrFetch, fallbackError: 'Custom fallback' }),
       /Custom fallback/,
     )
+  })
+
+  await t.test('validateProductionApiBaseUrl enforces absolute HTTPS URLs', () => {
+    assert.equal(
+      validateProductionApiBaseUrl('https://shreem-backend-example.a.run.app/'),
+      'https://shreem-backend-example.a.run.app',
+    )
+    assert.throws(() => validateProductionApiBaseUrl(undefined), /Missing required environment variable VITE_API_BASE_URL/)
+    assert.throws(() => validateProductionApiBaseUrl('   '), /Missing required environment variable VITE_API_BASE_URL/)
+    assert.throws(() => validateProductionApiBaseUrl('/api'), /must be an absolute HTTPS URL/)
+    assert.throws(() => validateProductionApiBaseUrl('http://localhost:3000'), /require an absolute HTTPS URL/)
   })
 })

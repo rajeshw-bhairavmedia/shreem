@@ -11,8 +11,8 @@ import {
   deductVariantsInventory,
   restoreVariantsInventory,
   type InventoryDeps,
-} from '../api/_lib/inventory.js'
-import { HttpError } from '../api/_lib/http.js'
+} from '../legacy-api/_lib/inventory.js'
+import { HttpError } from '../legacy-api/_lib/http.js'
 
 interface MockInventoryRow {
   id: string

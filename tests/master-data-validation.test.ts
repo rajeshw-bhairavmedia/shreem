@@ -6,8 +6,8 @@ import {
   resolveSizeAlias,
   CANONICAL_SIZES,
   SIZE_ALIAS_MAP,
-} from '../api/_lib/master-data.ts'
-import { HttpError } from '../api/_lib/http.ts'
+} from '../legacy-api/_lib/master-data.ts'
+import { HttpError } from '../legacy-api/_lib/http.ts'
 
 test('validateColorPayload: valid inputs and normalization', async (t) => {
   await t.test('accepts valid color payload and normalizes code and hex', () => {

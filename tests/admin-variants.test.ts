@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { handleCreateVariant, type CreateVariantDeps } from '../api/admin-variants.ts'
-import { HttpError } from '../api/_lib/http.ts'
+import { handleCreateVariant, type CreateVariantDeps } from '../legacy-api/admin-variants.ts'
+import { HttpError } from '../legacy-api/_lib/http.ts'
 
 // Helpers to create mock db and requests
 function makeRequest(body: unknown, token = 'admin-token'): Request {

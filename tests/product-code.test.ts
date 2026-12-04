@@ -6,7 +6,7 @@ import {
   parseProductCode,
   validateProductCreationPayload,
   PRODUCT_CODE_REGEX,
-} from '../api/_lib/product-code.ts'
+} from '../legacy-api/_lib/product-code.ts'
 import { toProduct, type ProductRow } from '../src/lib/supabase.ts'
 
 test('formatProductCode: canonical generation and padding', async (t) => {

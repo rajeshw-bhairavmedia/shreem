@@ -6,8 +6,8 @@ import {
   handleUpdateVariant,
   handleDeleteVariant,
   type CreateVariantDeps,
-} from '../api/admin-variants.ts'
-import { HttpError } from '../api/_lib/http.ts'
+} from '../legacy-api/admin-variants.ts'
+import { HttpError } from '../legacy-api/_lib/http.ts'
 import { toVariant, type VariantRow } from '../src/lib/supabase.ts'
 
 function makeRequest(
