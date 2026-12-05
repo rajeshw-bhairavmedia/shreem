@@ -286,25 +286,7 @@ export async function createAdminVariant(
   }
 
   const errData = await res.json().catch(() => ({}))
-  if (errData.error) throw new Error(errData.error)
-
-  // Direct Supabase RPC fallback
-  const { data, error } = await supabase.rpc('create_product_variant', {
-    p_product_id: productId,
-    p_color_id: colorId,
-    p_size_id: sizeId,
-    p_sort_order: sortOrder,
-  })
-  if (error) throw error
-
-  // Fetch created variant with joined relations
-  const { data: variantData, error: fetchErr } = await supabase
-    .from('product_variants')
-    .select('*, color:colors(*), size:sizes(*), inventory:variant_inventory(*)')
-    .eq('id', data)
-    .single()
-  if (fetchErr) throw fetchErr
-  return toVariant(variantData as VariantRow)
+  throw new Error(errData.error || 'Failed to create product variant.')
 }
 
 export async function updateAdminVariant(
@@ -374,15 +356,7 @@ export async function setAdminVariantStock(variantId: string, quantity: number):
   }
 
   const errData = await res.json().catch(() => ({}))
-  if (errData.error) throw new Error(errData.error)
-
-  // Direct Supabase RPC fallback
-  const { data, error } = await supabase.rpc('set_variant_inventory', {
-    p_variant_id: variantId,
-    p_quantity: Math.max(0, Math.floor(quantity)),
-  })
-  if (error) throw error
-  return Number(data?.quantity ?? quantity)
+  throw new Error(errData.error || 'Failed to update variant inventory.')
 }
 
 export async function batchSetAdminVariantStock(
