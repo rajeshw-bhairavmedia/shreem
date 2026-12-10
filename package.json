@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:staging": "vite --mode staging",
     "build": "tsc --noEmit && vite build",
+    "build:staging": "vite build --mode staging",
     "preview": "vite preview",
     "test": "node --experimental-transform-types --import ./tests/register.mjs --test tests/**/*.test.ts"
   },

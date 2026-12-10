@@ -13,6 +13,8 @@ import { adminDb } from './_lib/supabase.js'
 
 /** Must match Authentication → Email → "Email OTP Expiration" in Supabase (600 s). */
 const CODE_MINUTES = 10
+/** Must match Authentication → Email → "Email OTP Length" in Supabase (6 digits). */
+const EXPECTED_OTP_LENGTH = 6
 const RESEND_AFTER_SECONDS = 60
 const MAX_PER_EMAIL_PER_HOUR = 5
 const MAX_PER_IP_PER_HOUR = 30
@@ -56,8 +58,16 @@ export const POST = handle(async (req) => {
   if (createError && createError.code !== 'email_exists' && !/already (been )?registered/i.test(createError.message)) throw createError
 
   const { data, error } = await db.auth.admin.generateLink({ type: 'magiclink', email })
-  const code = data?.properties?.email_otp
+  const code = typeof data?.properties?.email_otp === 'string' ? data.properties.email_otp : ''
   if (error || !code) throw error ?? new Error('Supabase did not return a sign-in code')
+
+  if (code.length !== EXPECTED_OTP_LENGTH) {
+    console.error('OTP length mismatch:', {
+      expectedLength: EXPECTED_OTP_LENGTH,
+      actualLength: code.length,
+    })
+    throw new HttpError(500, 'Sign-in by email is temporarily unavailable due to a configuration error. Please try again later.')
+  }
 
   // Admin accounts sign in with their password at /admin only, never with a shop code
   // (a code session would carry admin rights).
