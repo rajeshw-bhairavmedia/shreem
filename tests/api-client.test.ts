@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  ApiError,
   apiDelete,
   apiGet,
   apiPatch,
@@ -62,7 +63,31 @@ test('src/lib/api.ts central API client', async (t) => {
     const nonJsonErrFetch: typeof fetch = async () => new Response('Bad Gateway', { status: 502 })
     await assert.rejects(
       () => apiGet('/api/cart-reminder', { fetchImpl: nonJsonErrFetch, fallbackError: 'Custom fallback' }),
-      /Custom fallback/,
+      (err: unknown) =>
+        err instanceof ApiError &&
+        err instanceof Error &&
+        err.status === 502 &&
+        err.retryWithNewKey === false &&
+        /Custom fallback/.test(err.message),
+    )
+
+    const structuredErrFetch: typeof fetch = async () =>
+      new Response(
+        JSON.stringify({
+          error: 'This checkout attempt has expired.',
+          retryWithNewKey: true,
+          orderNumber: 'SL2001',
+        }),
+        { status: 409 },
+      )
+    await assert.rejects(
+      () => apiPost('/api/create-order', {}, { fetchImpl: structuredErrFetch }),
+      (err: unknown) =>
+        err instanceof ApiError &&
+        err.status === 409 &&
+        err.retryWithNewKey === true &&
+        err.data.orderNumber === 'SL2001' &&
+        err.message === 'This checkout attempt has expired.',
     )
   })
 

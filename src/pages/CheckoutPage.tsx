@@ -6,7 +6,8 @@ import { site } from '../config/site'
 import { useAuth } from '../context/AuthContext'
 import { getCartId, useCart } from '../context/CartContext'
 import { useCatalog } from '../context/CatalogContext'
-import { apiPost } from '../lib/api'
+import { ApiError, apiPost } from '../lib/api'
+import { clearCheckoutAttempt, getOrCreateCheckoutAttempt } from '../lib/checkout-attempt'
 import { shippingFor, usePricing } from '../lib/pricing'
 import { loadRazorpay, openRazorpay, type RazorpayResponse } from '../lib/razorpay'
 import { supabaseEnabled } from '../lib/supabase'
@@ -188,13 +189,23 @@ export default function CheckoutPage() {
     if (!profile?.full_name) saveProfile({ full_name: address.full_name, phone: profile?.phone || address.phone }).catch(() => {})
     try {
       await loadRazorpay()
+      const attempt = getOrCreateCheckoutAttempt({
+        items,
+        couponCode: coupon?.code ?? null,
+        address,
+      })
       const order = await authPost<{
         orderNumber: string
         razorpayOrderId: string
         amount: number
         currency: string
         keyId: string
-      }>('/api/create-order', { items, customer: details, couponCode: coupon?.code })
+      }>('/api/create-order', {
+        idempotencyKey: attempt.key,
+        items,
+        customer: details,
+        couponCode: coupon?.code,
+      })
 
       const onPaid = async (response: RazorpayResponse) => {
         try {
@@ -219,6 +230,7 @@ export default function CheckoutPage() {
             return
           }
 
+          clearCheckoutAttempt()
           clear()
           setBusy(false)
           navigate(`/order-confirmed?order=${verified.orderNumber}`, {
@@ -266,6 +278,9 @@ export default function CheckoutPage() {
         },
       )
     } catch (err) {
+      if (err instanceof ApiError && err.retryWithNewKey) {
+        clearCheckoutAttempt()
+      }
       setBusy(false)
       setError(err instanceof Error ? err.message : 'Could not start payment.')
     }

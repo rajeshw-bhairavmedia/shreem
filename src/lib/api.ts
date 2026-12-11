@@ -28,6 +28,20 @@ export interface ApiRequestOptions {
 
 const DEFAULT_ERROR = 'Something went wrong. Please try again.'
 
+export class ApiError extends Error {
+  readonly status: number
+  readonly data: Record<string, unknown>
+  readonly retryWithNewKey: boolean
+
+  constructor(status: number, message: string, data: Record<string, unknown> = {}) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.data = data
+    this.retryWithNewKey = data.retryWithNewKey === true
+  }
+}
+
 /**
  * Validates that `VITE_API_BASE_URL` is a non-empty absolute HTTPS URL.
  * Used as a fail-fast guard for production builds and production runtime.
@@ -116,11 +130,11 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     options,
   )
 
-  const data = (await res.json().catch(() => ({}))) as { error?: unknown }
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
   if (!res.ok) {
     const message =
       typeof data.error === 'string' && data.error.trim() ? data.error : fallbackError
-    throw new Error(message)
+    throw new ApiError(res.status, message, data)
   }
 
   return data as T
