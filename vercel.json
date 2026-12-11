@@ -20,9 +20,6 @@
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
     }
   ],
-  "rewrites": [
-    { "source": "/sitemap.xml", "destination": "/api/sitemap" },
-    { "source": "/:path((?!api/).*)", "destination": "/api/page?path=/:path" }
-  ],
-  "crons": [{ "path": "/api/cron-cart-reminders", "schedule": "30 4 * * *" }]
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }
+

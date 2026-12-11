@@ -1,12 +1,14 @@
 import { Check, Lock, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { shippingFor } from '../../shared/store'
 import AddressFields from '../components/AddressFields'
 import { site } from '../config/site'
 import { useAuth } from '../context/AuthContext'
 import { getCartId, useCart } from '../context/CartContext'
 import { useCatalog } from '../context/CatalogContext'
+import { ApiError, apiPost } from '../lib/api'
+import { clearCheckoutAttempt, getOrCreateCheckoutAttempt } from '../lib/checkout-attempt'
+import { shippingFor, usePricing } from '../lib/pricing'
 import { loadRazorpay, openRazorpay, type RazorpayResponse } from '../lib/razorpay'
 import { supabaseEnabled } from '../lib/supabase'
 import { useCurrency } from '../context/CurrencyContext'
@@ -37,18 +39,8 @@ function loadLastAddress(): AddressInput {
 const inputClass =
   'w-full h-12 px-4 rounded-lg border border-shreem-black/10 bg-white text-sm focus:outline-none focus:border-shreem-gold transition-colors'
 
-async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error ?? 'Something went wrong. Please try again.')
-  return data as T
-}
-
 export default function CheckoutPage() {
+  const { config: pricing } = usePricing()
   const { lines, subtotal, clear } = useCart()
   const { formatPrice, formatAmount, productPrice, converted, country } = useCurrency()
   const { getProduct } = useCatalog()
@@ -60,6 +52,7 @@ export default function CheckoutPage() {
   const [saveNew, setSaveNew] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [couponInput, setCouponInput] = useState('')
   const [coupon, setCoupon] = useState<{ code: string; discount: number } | null>(null)
   const [couponError, setCouponError] = useState<string | null>(null)
@@ -86,15 +79,17 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (!supabaseEnabled || !lines.length || !email) return
     const t = setTimeout(() => {
-      fetch('/api/cart-reminder', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: getCartId(),
-          email,
-          name: shipTo.full_name,
-          items: lines.map((l) => ({ slug: l.productId, size: l.size ?? '', color: l.color ?? '', quantity: l.quantity })),
-        }),
+      apiPost('/api/cart-reminder', {
+        id: getCartId(),
+        email,
+        name: shipTo.full_name,
+        items: lines.map((l) => ({
+          slug: l.productId,
+          size: l.size ?? '',
+          color: l.color ?? '',
+          quantity: l.quantity,
+          variantId: l.variantId,
+        })),
       }).catch(() => {})
     }, 1500)
     return () => clearTimeout(t)
@@ -131,9 +126,15 @@ export default function CheckoutPage() {
     )
   }
 
-  const items = lines.map((l) => ({ slug: l.productId, size: l.size ?? '', color: l.color ?? '', quantity: l.quantity }))
+  const items = lines.map((l) => ({
+    slug: l.productId,
+    size: l.size ?? '',
+    color: l.color ?? '',
+    quantity: l.quantity,
+    variantId: l.variantId,
+  }))
   const discount = coupon?.discount ?? 0
-  const shipping = shippingFor(subtotal - discount)
+  const shipping = shippingFor(subtotal - discount, pricing)
   const total = subtotal - discount + shipping
   // Summary in the shopper's currency (admin-set prices where available); payment is in rupees.
   const unitAmount = (l: (typeof lines)[number]) => productPrice(getProduct(l.productId) ?? { price: l.price }).price
@@ -145,7 +146,7 @@ export default function CheckoutPage() {
     setApplying(true)
     setCouponError(null)
     try {
-      setCoupon(await postJson<{ code: string; discount: number }>('/api/apply-coupon', { code: couponInput, items }))
+      setCoupon(await apiPost<{ code: string; discount: number }>('/api/apply-coupon', { code: couponInput, items }))
     } catch (err) {
       setCoupon(null)
       setCouponError(err instanceof Error ? err.message : 'Could not apply this coupon.')
@@ -157,6 +158,7 @@ export default function CheckoutPage() {
   const pay = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    setNotice(null)
     const { value: address, error: invalid } = cleanAddress(shipTo)
     if (invalid) return setError(invalid)
     const details = {
@@ -187,23 +189,65 @@ export default function CheckoutPage() {
     if (!profile?.full_name) saveProfile({ full_name: address.full_name, phone: profile?.phone || address.phone }).catch(() => {})
     try {
       await loadRazorpay()
+      const attempt = getOrCreateCheckoutAttempt({
+        items,
+        couponCode: coupon?.code ?? null,
+        address,
+      })
       const order = await authPost<{
         orderNumber: string
         razorpayOrderId: string
         amount: number
         currency: string
         keyId: string
-      }>('/api/create-order', { items, customer: details, couponCode: coupon?.code })
+      }>('/api/create-order', {
+        idempotencyKey: attempt.key,
+        items,
+        customer: details,
+        couponCode: coupon?.code,
+      })
 
       const onPaid = async (response: RazorpayResponse) => {
         try {
-          const confirmed = await postJson<{ orderNumber: string; email: string }>('/api/verify-payment', response)
+          const verified = await authPost<{
+            orderNumber: string
+            email: string
+            outcome?: string
+            paymentState?: string
+            fulfillmentState?: string
+            inventoryState?: string
+            requiresReview?: boolean
+            retryable?: boolean
+            message?: string
+          }>('/api/verify-payment', response)
+
+          if (verified.outcome === 'pending' || verified.outcome === 'authorized') {
+            setBusy(false)
+            setNotice(
+              verified.message ??
+                `Payment confirmation for order ${verified.orderNumber} is pending. Please check My Orders shortly before trying again.`,
+            )
+            return
+          }
+
+          clearCheckoutAttempt()
           clear()
-          navigate(`/order-confirmed?order=${confirmed.orderNumber}`, { replace: true, state: { email: confirmed.email } })
+          setBusy(false)
+          navigate(`/order-confirmed?order=${verified.orderNumber}`, {
+            replace: true,
+            state: {
+              email: verified.email,
+              outcome: verified.outcome,
+              paymentState: verified.paymentState,
+              fulfillmentState: verified.fulfillmentState,
+              inventoryState: verified.inventoryState,
+              requiresReview: verified.requiresReview,
+            },
+          })
         } catch (err) {
           setBusy(false)
           setError(
-            `${err instanceof Error ? err.message : 'Payment verification failed.'} Your order number is ${order.orderNumber}.`,
+            `${err instanceof Error ? err.message : 'We could not confirm your payment right now.'} Your order number is ${order.orderNumber}.`,
           )
         }
       }
@@ -228,9 +272,15 @@ export default function CheckoutPage() {
             },
           },
         },
-        (message) => setError(`Payment failed: ${message}`),
+        (message) => {
+          setBusy(false)
+          setError(`Payment failed: ${message}`)
+        },
       )
     } catch (err) {
+      if (err instanceof ApiError && err.retryWithNewKey) {
+        clearCheckoutAttempt()
+      }
       setBusy(false)
       setError(err instanceof Error ? err.message : 'Could not start payment.')
     }
@@ -392,6 +442,7 @@ export default function CheckoutPage() {
               </div>
             </div>
 
+            {notice && <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3 mt-4">{notice}</p>}
             {error && <p className="text-sm text-red-600 mt-4">{error}</p>}
 
             <button type="submit" disabled={busy} className="w-full btn-gold gap-2 mt-6 disabled:opacity-60">

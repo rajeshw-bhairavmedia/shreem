@@ -7,9 +7,46 @@ import { card } from './shared'
 
 const categoryNames = { men: 'Men', women: 'Women', occasion: 'Occasion Wear' }
 
-function stockSummary(p: ProductRow) {
-  const counts = p.sizes.map((s) => p.stock[s]).filter((n): n is number => typeof n === 'number')
-  if (!counts.length) return { label: 'Not tracked', tone: 'text-shreem-gray' }
+interface ProductRowWithVariants extends Omit<ProductRow, 'variants'> {
+  variants?: {
+    id: string
+    sku: string
+    is_active: boolean
+    inventory?: {
+      quantity: number
+    } | {
+      quantity: number
+    }[]
+  }[]
+}
+
+function stockSummary(p: ProductRowWithVariants) {
+  // If normalized variants are present, authoritative stock comes from variant_inventory
+  if (p.variants && p.variants.length > 0) {
+    const activeVariants = p.variants.filter((v) => v.is_active)
+    const counts = activeVariants.map((v) => {
+      const inv = Array.isArray(v.inventory) ? v.inventory[0] : v.inventory
+      return Number(inv?.quantity ?? 0)
+    })
+    const total = counts.reduce((a, b) => a + b, 0)
+
+    if (activeVariants.length === 0) {
+      return { label: 'No active variants', tone: 'text-shreem-gray' }
+    }
+    if (total === 0) {
+      return { label: `Sold out (${activeVariants.length} variants)`, tone: 'text-red-600' }
+    }
+    if (counts.some((n) => n <= 3)) {
+      return { label: `${total} in stock · ${activeVariants.length} variants (some low)`, tone: 'text-amber-700' }
+    }
+    return { label: `${total} in stock · ${activeVariants.length} variants`, tone: 'text-emerald-700' }
+  }
+
+  // Fallback for legacy products prior to variant configuration
+  const legacySizes: string[] = Array.isArray((p as any).sizes) ? (p as any).sizes : []
+  const legacyStock: Record<string, number> = (p as any).stock || {}
+  const counts = legacySizes.map((s) => legacyStock[s]).filter((n): n is number => typeof n === 'number')
+  if (!counts.length) return { label: 'No variants configured', tone: 'text-shreem-gray' }
   const total = counts.reduce((a, b) => a + b, 0)
   if (total === 0) return { label: 'Sold out', tone: 'text-red-600' }
   if (counts.some((n) => n <= 3)) return { label: `${total} in stock · some sizes low`, tone: 'text-amber-700' }
@@ -17,16 +54,16 @@ function stockSummary(p: ProductRow) {
 }
 
 export default function ProductsPage() {
-  const [products, setProducts] = useState<ProductRow[] | null>(null)
+  const [products, setProducts] = useState<ProductRowWithVariants[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const load = () =>
     supabase
       .from('products')
-      .select('*')
+      .select('*, variants:product_variants(id, sku, is_active, inventory:variant_inventory(quantity))')
       .order('sort_order')
       .order('created_at', { ascending: false })
-      .then(({ data, error }) => (error ? setError(error.message) : setProducts(data as ProductRow[])))
+      .then(({ data, error }) => (error ? setError(error.message) : setProducts(data as ProductRowWithVariants[])))
 
   useEffect(() => {
     load()
@@ -35,7 +72,7 @@ export default function ProductsPage() {
   type Flag = 'is_active' | 'is_new' | 'is_bestseller' | 'is_trending'
 
   // Flip a yes/no setting straight from the list (updates instantly, reverts if saving fails).
-  const toggle = async (p: ProductRow, flag: Flag) => {
+  const toggle = async (p: ProductRowWithVariants, flag: Flag) => {
     const value = !p[flag]
     setProducts((list) => list?.map((x) => (x.id === p.id ? { ...x, [flag]: value } : x)) ?? null)
     const { error } = await supabase.from('products').update({ [flag]: value }).eq('id', p.id)
@@ -79,9 +116,16 @@ export default function ProductsPage() {
                   {p.images[0] && <img src={p.images[0]} alt="" className="w-full h-full object-cover" />}
                 </Link>
                 <div className="flex-1 min-w-0">
-                  <Link to={`/admin/products/${p.id}`} className="font-medium hover:text-shreem-gold">
-                    {p.name}
-                  </Link>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Link to={`/admin/products/${p.id}`} className="font-medium hover:text-shreem-gold">
+                      {p.name}
+                    </Link>
+                    {p.product_code && (
+                      <span className="font-mono text-[11px] font-medium text-amber-900 bg-amber-50 border border-amber-200/80 rounded px-1.5 py-0.5" title="Product Code">
+                        {p.product_code}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-shreem-gray capitalize">
                     {categoryNames[p.category]}
                     {p.style ? ` · ${p.style}` : ''}

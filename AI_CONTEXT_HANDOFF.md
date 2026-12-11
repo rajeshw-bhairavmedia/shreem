@@ -1,5 +1,12 @@
 # AI_CONTEXT_HANDOFF: Shreem Lifestyle
 
+> **Architecture Update (Phase B — Standalone Backend Migration):**
+> The backend API has moved to the sibling `shreem-backend` repository (standalone containerized Hono + Node 24 service). This `shreem` repository is now the frontend SPA + `supabase/migrations/`.
+> - Browser API calls go directly over HTTPS through `src/lib/api.ts` using `VITE_API_BASE_URL` and `Authorization: Bearer <Supabase JWT>` (no Vercel API proxy/rewrites, no cookies).
+> - Authoritative checkout pricing (`freeShippingAbove`, `shippingFee`, `maxQuantityPerItem`, `gstRates`) lives in `shreem-backend` (`GET /api/config/pricing`) and is consumed via `src/lib/pricing.ts` (`live` → `sessionStorage` cache → `estimated` display-only fallback; invoices require live or cached config).
+> - Local full-stack development runs via `docker compose up` in the external `../shreem-workspace` folder.
+> - Legacy `api/` and pricing constants in `shared/store.ts` remain in place during Phase B solely as the Vercel rollback path and will be removed in Phase C after the post-cutover stable period.
+
 Technical handoff for AI coding assistants. Everything below was read from the repository as of the inspection (git HEAD `f69fc33`, working tree had only `.gitignore` modified and `CLAUDE.md` untracked). Line references are `file:line` and approximate to the nearest few lines where marked `~`.
 
 **Status legend:** ✅ implemented and traced in code · 🟡 partial / has caveats · ❌ not implemented · ❓ cannot be verified from the repo (needs runtime or external config).

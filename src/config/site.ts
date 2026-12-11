@@ -1,4 +1,4 @@
-import { FREE_SHIPPING_ABOVE } from '../../shared/store'
+import { ESTIMATED_PRICING_FALLBACK } from '../lib/pricing'
 
 // Business details used across the site. Replace every value marked TODO
 // with your real details before going live.
@@ -38,6 +38,6 @@ export const site = {
     stateCode: '27',
   },
 
-  // Shipping charges are set in shared/store.ts.
-  freeShippingAbove: FREE_SHIPPING_ABOVE,
+  // Display-only fallback; authoritative shipping threshold comes from GET /api/config/pricing.
+  freeShippingAbove: ESTIMATED_PRICING_FALLBACK.freeShippingAbove,
 }

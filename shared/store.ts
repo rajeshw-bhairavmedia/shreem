@@ -53,6 +53,8 @@ export type OrderStatus = 'pending_payment' | 'paid' | 'shipped' | 'delivered' |
 
 export interface OrderItem {
   product_id: string
+  variant_id?: string
+  sku?: string
   slug: string
   name: string
   image: string
@@ -115,6 +117,8 @@ export interface SavedCartItem {
   color: string
   price: number
   quantity: number
+  variant_id?: string
+  sku?: string
 }
 
 export interface AbandonedCart {

@@ -1,14 +1,14 @@
 import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { MAX_QUANTITY_PER_ITEM, shippingFor } from '../../shared/store'
-import { site } from '../config/site'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useCatalog } from '../context/CatalogContext'
 import { useCurrency } from '../context/CurrencyContext'
+import { shippingFor, usePricingConfig } from '../lib/pricing'
 
 export default function CartDrawer() {
+  const { config: pricing } = usePricingConfig()
   const { formatPrice, formatAmount, productPrice } = useCurrency()
   const { lines, isOpen, closeCart, setQuantity, removeLine, subtotal } = useCart()
   const { getProduct } = useCatalog()
@@ -29,8 +29,8 @@ export default function CartDrawer() {
     }
   }, [isOpen, closeCart])
 
-  const remaining = site.freeShippingAbove - subtotal
-  const shipping = shippingFor(subtotal)
+  const remaining = pricing.freeShippingAbove - subtotal
+  const shipping = shippingFor(subtotal, pricing)
 
   return (
     <div
@@ -86,7 +86,7 @@ export default function CartDrawer() {
                         </button>
                         <span className="w-8 text-center text-sm font-medium">{line.quantity}</span>
                         <button
-                          onClick={() => setQuantity(line.key, Math.min(MAX_QUANTITY_PER_ITEM, line.quantity + 1))}
+                          onClick={() => setQuantity(line.key, Math.min(pricing.maxQuantityPerItem, line.quantity + 1))}
                           className="w-8 h-8 flex items-center justify-center hover:bg-shreem-black/5"
                           aria-label="Increase quantity"
                         >

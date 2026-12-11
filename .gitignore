@@ -1,8 +1,10 @@
 node_modules
 dist
 .env*
+.env.staging
 !.env.example
 .DS_Store
 .agents
 .claude
 graphify-out
+docs

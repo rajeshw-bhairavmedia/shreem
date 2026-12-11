@@ -1,12 +1,12 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { headTags, SEO_BLOCK, seoBlock, seoFor } from './shared/seo'
+import { validateProductionApiBaseUrl } from './src/lib/api.js'
 
 /**
  * Writes the home page's SEO tags into index.html. Vercel serves "/" straight
  * from this file (static files come before rewrites), so it must already be
- * right; every other page gets its own tags from api/page.ts, which replaces
- * the same marked block.
+ * right; client-side route changes update tags via SeoManager.
  */
 function homeSeo(): Plugin {
   return {
@@ -16,8 +16,9 @@ function homeSeo(): Plugin {
 }
 
 /**
- * Runs the Vercel functions in api/ inside the Vite dev server, so
- * `npm run dev` serves the whole store (site + checkout API) locally.
+ * Runs the legacy API handlers in legacy-api/ inside the Vite dev server when
+ * VITE_API_BASE_URL is unset, so `npm run dev` still supports local fallback
+ * without exposing an `api/` directory to Vercel Serverless Functions.
  */
 function localApi(): Plugin {
   return {
@@ -28,7 +29,7 @@ function localApi(): Plugin {
         const name = url.pathname.match(/^\/api\/([a-z-]+)\/?$/)?.[1]
         if (!name) return next()
         try {
-          const mod = await server.ssrLoadModule(`/api/${name}.ts`)
+          const mod = await server.ssrLoadModule(`/legacy-api/${name}.ts`)
           const handler = mod[req.method ?? 'GET'] as ((r: Request) => Promise<Response>) | undefined
           if (!handler) {
             res.statusCode = 405
@@ -56,9 +57,16 @@ function localApi(): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => {
-  // Make .env values (including server secrets) available to the api/ functions.
-  Object.assign(process.env, loadEnv(mode, process.cwd(), ''))
+export default defineConfig(({ command, mode }) => {
+  const loadedEnv = loadEnv(mode, process.cwd(), '')
+
+  if (command === 'build') {
+    const apiBaseUrl = process.env.VITE_API_BASE_URL ?? loadedEnv.VITE_API_BASE_URL
+    validateProductionApiBaseUrl(apiBaseUrl)
+  }
+
+  // Make .env values (including server secrets) available to the legacy-api/ dev middleware.
+  Object.assign(process.env, loadedEnv)
   return {
     plugins: [react(), localApi(), homeSeo()],
   }
