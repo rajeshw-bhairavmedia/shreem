@@ -217,43 +217,10 @@ export default function ProductFormPage() {
             setSelectedColorIds(Array.from(new Set(existingVariants.map((v) => v.colorId))))
             setSelectedSizeIds(Array.from(new Set(existingVariants.map((v) => v.sizeId))))
           } else {
-            // Backward compatibility: pre-fill combinations from legacy colors and sizes if available
-            const matchedColorIds: string[] = []
-            for (const cName of prodRow.colors || []) {
-              const match = colors.find(
-                (c) => c.name.toLowerCase() === cName.toLowerCase() || c.code.toLowerCase() === cName.toLowerCase()
-              )
-              if (match && !matchedColorIds.includes(match.id)) matchedColorIds.push(match.id)
-            }
-
-            const matchedSizeIds: string[] = []
-            for (const sName of prodRow.sizes || []) {
-              const match = sizes.find(
-                (s) => s.code.toLowerCase() === sName.toLowerCase() || s.name.toLowerCase() === sName.toLowerCase()
-              )
-              if (match && !matchedSizeIds.includes(match.id)) matchedSizeIds.push(match.id)
-            }
-
-            setSelectedColorIds(matchedColorIds)
-            setSelectedSizeIds(matchedSizeIds)
-
-            // Seed combinations from legacy sizes
-            const legacyVariants: ConfiguredVariant[] = []
-            const colorIdToUse = matchedColorIds[0] || colors[0]?.id
-            if (colorIdToUse) {
-              for (const sizeId of matchedSizeIds) {
-                const sObj = sizes.find((s) => s.id === sizeId)
-                const legacyQty = sObj ? Number(prodRow.stock?.[sObj.code] ?? prodRow.stock?.[sObj.name] ?? 0) : 0
-                legacyVariants.push({
-                  colorId: colorIdToUse,
-                  sizeId,
-                  quantity: legacyQty,
-                  isActive: true,
-                  isNew: true,
-                })
-              }
-            }
-            setVariants(legacyVariants)
+            setSelectedColorIds([])
+            setSelectedSizeIds([])
+            setVariants([])
+            setInitialVariantSnapshots(new Map())
           }
         }
         setLoaded(true)
@@ -450,27 +417,12 @@ export default function ProductFormPage() {
       return setError('Please configure at least one variant (color/size combination) with stock.')
     }
 
-    // Compile legacy representations for backward compatibility until Phase 9
-    const distinctColorNames = Array.from(
-      new Set(
-        activeVariants
-          .map((v) => availableColors.find((c) => c.id === v.colorId)?.name)
-          .filter((name): name is string => Boolean(name))
-      )
-    )
-    const distinctSizeCodes = Array.from(
-      new Set(
-        activeVariants
-          .map((v) => availableSizes.find((s) => s.id === v.sizeId)?.code)
-          .filter((code): code is string => Boolean(code))
-      )
-    )
-
     setBusy(true)
     try {
       let savedProductId = id
 
-      // Note: No writes to legacy products.stock column; variant_inventory is sole authority (TD-15 15.3)
+      // Phase 9: Retired products.colors, products.sizes, and products.stock columns are not written.
+      // Normalized product_variants and variant_inventory are the sole authorities (TD-15 15.3).
       const productPayload = {
         name: form.name.trim(),
         slug: form.slug,
@@ -483,8 +435,6 @@ export default function ProductFormPage() {
         category: form.category,
         style: form.category === 'occasion' ? null : form.style || null,
         images: form.images,
-        sizes: distinctSizeCodes,
-        colors: distinctColorNames,
         hsn: form.hsn.trim() || null,
         is_new: form.is_new,
         is_bestseller: form.is_bestseller,
