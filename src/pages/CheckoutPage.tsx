@@ -51,6 +51,7 @@ export default function CheckoutPage() {
   const [saveNew, setSaveNew] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [couponInput, setCouponInput] = useState('')
   const [coupon, setCoupon] = useState<{ code: string; discount: number } | null>(null)
   const [couponError, setCouponError] = useState<string | null>(null)
@@ -156,6 +157,7 @@ export default function CheckoutPage() {
   const pay = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    setNotice(null)
     const { value: address, error: invalid } = cleanAddress(shipTo)
     if (invalid) return setError(invalid)
     const details = {
@@ -196,13 +198,44 @@ export default function CheckoutPage() {
 
       const onPaid = async (response: RazorpayResponse) => {
         try {
-          const confirmed = await apiPost<{ orderNumber: string; email: string }>('/api/verify-payment', response)
+          const verified = await authPost<{
+            orderNumber: string
+            email: string
+            outcome?: string
+            paymentState?: string
+            fulfillmentState?: string
+            inventoryState?: string
+            requiresReview?: boolean
+            retryable?: boolean
+            message?: string
+          }>('/api/verify-payment', response)
+
+          if (verified.outcome === 'pending' || verified.outcome === 'authorized') {
+            setBusy(false)
+            setNotice(
+              verified.message ??
+                `Payment confirmation for order ${verified.orderNumber} is pending. Please check My Orders shortly before trying again.`,
+            )
+            return
+          }
+
           clear()
-          navigate(`/order-confirmed?order=${confirmed.orderNumber}`, { replace: true, state: { email: confirmed.email } })
+          setBusy(false)
+          navigate(`/order-confirmed?order=${verified.orderNumber}`, {
+            replace: true,
+            state: {
+              email: verified.email,
+              outcome: verified.outcome,
+              paymentState: verified.paymentState,
+              fulfillmentState: verified.fulfillmentState,
+              inventoryState: verified.inventoryState,
+              requiresReview: verified.requiresReview,
+            },
+          })
         } catch (err) {
           setBusy(false)
           setError(
-            `${err instanceof Error ? err.message : 'Payment verification failed.'} Your order number is ${order.orderNumber}.`,
+            `${err instanceof Error ? err.message : 'We could not confirm your payment right now.'} Your order number is ${order.orderNumber}.`,
           )
         }
       }
@@ -227,7 +260,10 @@ export default function CheckoutPage() {
             },
           },
         },
-        (message) => setError(`Payment failed: ${message}`),
+        (message) => {
+          setBusy(false)
+          setError(`Payment failed: ${message}`)
+        },
       )
     } catch (err) {
       setBusy(false)
@@ -391,6 +427,7 @@ export default function CheckoutPage() {
               </div>
             </div>
 
+            {notice && <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3 mt-4">{notice}</p>}
             {error && <p className="text-sm text-red-600 mt-4">{error}</p>}
 
             <button type="submit" disabled={busy} className="w-full btn-gold gap-2 mt-6 disabled:opacity-60">
