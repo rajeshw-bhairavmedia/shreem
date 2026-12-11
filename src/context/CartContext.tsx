@@ -1,5 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import type { CartLine } from '../types'
+import type { CartLine, Product } from '../types'
+import { migrateCartLines } from '../lib/cart-migration'
+import { useCatalog } from './CatalogContext'
+
+export { migrateCartLines }
 
 const STORAGE_KEY = 'shreem-cart'
 const CART_ID_KEY = 'shreem-cart-id'
@@ -40,6 +44,8 @@ interface CartState {
   clear: () => void
   /** Replaces the cart (used by the reminder email's restore link). */
   replaceLines: (lines: Omit<CartLine, 'key'>[]) => void
+  /** Manually trigger legacy cart line migration against provided catalog products. */
+  migrateLines: (products: Product[]) => void
 }
 
 const CartContext = createContext<CartState | null>(null)
@@ -48,7 +54,11 @@ function loadLines(): CartLine[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     const lines = raw ? (JSON.parse(raw) as CartLine[]) : []
-    return Array.isArray(lines) ? lines : []
+    if (!Array.isArray(lines)) return []
+    return lines.map((l) => ({
+      ...l,
+      key: l.key || l.variantId || `${l.productId}|${l.size ?? ''}|${l.color ?? ''}`,
+    }))
   } catch {
     return []
   }
@@ -60,6 +70,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const openCart = useCallback(() => setIsOpen(true), [])
   const closeCart = useCallback(() => setIsOpen(false), [])
 
+  let catalogProducts: Product[] = []
+  try {
+    const catalog = useCatalog()
+    catalogProducts = catalog.products
+  } catch {
+    // Optional if CartProvider is mounted outside CatalogProvider
+  }
+
+  // Automatic compatibility migration for persisted cart lines (TD-13 13.4)
+  useEffect(() => {
+    if (!catalogProducts || catalogProducts.length === 0) return
+    setLines((prev) => {
+      const { lines: migrated, migrated: hasChanges } = migrateCartLines(prev, catalogProducts)
+      return hasChanges ? migrated : prev
+    })
+  }, [catalogProducts])
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(lines))
@@ -69,11 +96,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [lines])
 
   const addLine = (line: Omit<CartLine, 'key'>) => {
-    const key = `${line.productId}|${line.size ?? ''}|${line.color ?? ''}`
+    const key = line.variantId || `${line.productId}|${line.size ?? ''}|${line.color ?? ''}`
     setLines((prev) => {
-      const existing = prev.find((l) => l.key === key)
+      const existing = prev.find(
+        (l) => (line.variantId && l.variantId === line.variantId) || l.key === key,
+      )
       if (existing) {
-        return prev.map((l) => (l.key === key ? { ...l, quantity: l.quantity + line.quantity } : l))
+        return prev.map((l) =>
+          l.key === existing.key ? { ...l, ...line, quantity: l.quantity + line.quantity } : l,
+        )
       }
       return [...prev, { ...line, key }]
     })
@@ -93,16 +124,41 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [])
   const replaceLines = useCallback(
     (next: Omit<CartLine, 'key'>[]) =>
-      setLines(next.map((l) => ({ ...l, key: `${l.productId}|${l.size ?? ''}|${l.color ?? ''}` }))),
+      setLines(
+        next.map((l) => ({
+          ...l,
+          key: l.variantId || `${l.productId}|${l.size ?? ''}|${l.color ?? ''}`,
+        })),
+      ),
     [],
   )
+
+  const migrateLines = useCallback((prods: Product[]) => {
+    setLines((prev) => {
+      const { lines: migrated, migrated: hasChanges } = migrateCartLines(prev, prods)
+      return hasChanges ? migrated : prev
+    })
+  }, [])
 
   const count = lines.reduce((n, l) => n + l.quantity, 0)
   const subtotal = lines.reduce((sum, l) => sum + l.price * l.quantity, 0)
 
   return (
     <CartContext.Provider
-      value={{ lines, count, subtotal, isOpen, openCart, closeCart, addLine, setQuantity, removeLine, clear, replaceLines }}
+      value={{
+        lines,
+        count,
+        subtotal,
+        isOpen,
+        openCart,
+        closeCart,
+        addLine,
+        setQuantity,
+        removeLine,
+        clear,
+        replaceLines,
+        migrateLines,
+      }}
     >
       {children}
     </CartContext.Provider>

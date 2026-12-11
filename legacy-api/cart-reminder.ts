@@ -24,6 +24,8 @@ export const POST = handle(async (req) => {
     color: l.color,
     price: l.price,
     quantity: l.quantity,
+    variant_id: l.variant_id,
+    sku: l.sku,
   }))
 
   const { error } = await db.from('abandoned_carts').upsert(

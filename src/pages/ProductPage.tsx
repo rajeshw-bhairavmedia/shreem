@@ -5,15 +5,15 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import ProductCard from '../components/ProductCard'
 import ProductReviews, { Stars, useReviews } from '../components/ProductReviews'
 import SizeGuideModal from '../components/SizeGuideModal'
-import { MAX_QUANTITY_PER_ITEM } from '../../shared/store'
-import { site } from '../config/site'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useCatalog } from '../context/CatalogContext'
 import { useCurrency } from '../context/CurrencyContext'
+import { usePricing } from '../lib/pricing'
 import { categoryLabel } from '../lib/utils'
 
 export default function ProductPage() {
+  const { config: pricing } = usePricing()
   const { formatPrice, formatAmount, productPrice } = useCurrency()
   const { id = '' } = useParams()
   const navigate = useNavigate()
@@ -32,11 +32,29 @@ export default function ProductPage() {
   const closeSizeGuide = useCallback(() => setSizeGuideOpen(false), [])
   const imageRef = useRef<HTMLDivElement>(null)
 
+  const hasVariants = !!(product?.variants && product.variants.length > 0)
+  const activeVariants = (product?.variants ?? []).filter((v) => v.isActive)
+
+  const displayColors = hasVariants
+    ? [...new Set(activeVariants.map((v) => v.color?.name || '').filter(Boolean))]
+    : (product?.colors ?? [])
+
+  const displaySizes = hasVariants
+    ? [...new Set(activeVariants.map((v) => v.size?.name || '').filter(Boolean))]
+    : (product?.sizes ?? [])
+
   useEffect(() => {
     if (!product) return
-    const firstInStock = product.sizes.find((s) => !product.stock || (product.stock[s] ?? 1) > 0)
-    setSize(firstInStock ?? product.sizes[0] ?? '')
-    setColor(product.colors[0] ?? '')
+    if (hasVariants && activeVariants.length > 0) {
+      const firstInStock =
+        activeVariants.find((v) => (v.inventory?.quantity ?? v.quantity ?? 0) > 0) ?? activeVariants[0]
+      setColor(firstInStock?.color?.name ?? '')
+      setSize(firstInStock?.size?.name ?? '')
+    } else {
+      const firstInStock = product.sizes.find((s) => !product.stock || (product.stock[s] ?? 1) > 0)
+      setSize(firstInStock ?? product.sizes[0] ?? '')
+      setColor(product.colors[0] ?? '')
+    }
     setQuantity(1)
     setImageIndex(0)
   }, [product])
@@ -63,19 +81,88 @@ export default function ProductPage() {
 
   const { price } = product
   const shown = productPrice(product)
-  // Stock is tracked per size; sizes missing from the stock map are treated as unlimited.
-  const stockFor = (s: string) => (product.stock ? (product.stock[s] ?? Infinity) : Infinity)
-  const sizeInStock = (s: string) => stockFor(s) > 0
+
+  // Resolve selected combination to an authoritative variant ID (TD-12 12.3)
+  const selectedVariant = hasVariants
+    ? activeVariants.find(
+        (v) => (v.color?.name === color || !color) && (v.size?.name === size || !size),
+      )
+    : undefined
+
+  const stockFor = (s: string) => {
+    if (hasVariants) {
+      const v = activeVariants.find((v) => (v.color?.name === color || !color) && v.size?.name === s)
+      return v ? Number(v.inventory?.quantity ?? v.quantity ?? 0) : 0
+    }
+    return product.stock ? (product.stock[s] ?? Infinity) : Infinity
+  }
+
+  const sizeIsOffered = (s: string) => {
+    if (hasVariants) {
+      return activeVariants.some((v) => (v.color?.name === color || !color) && v.size?.name === s)
+    }
+    return true
+  }
+
+  const sizeInStock = (s: string) => {
+    if (hasVariants) {
+      return sizeIsOffered(s) && stockFor(s) > 0
+    }
+    return stockFor(s) > 0
+  }
+
+  const handleColorChange = (newColor: string) => {
+    setColor(newColor)
+    if (hasVariants) {
+      const offeredForNewColor = activeVariants.filter((v) => v.color?.name === newColor)
+      const hasCurrentSize = offeredForNewColor.some((v) => v.size?.name === size)
+      if (!hasCurrentSize) {
+        const firstInStock = offeredForNewColor.find((v) => (v.inventory?.quantity ?? v.quantity ?? 0) > 0)
+        const nextSize = firstInStock?.size?.name ?? offeredForNewColor[0]?.size?.name ?? ''
+        setSize(nextSize)
+        setQuantity(1)
+      } else {
+        const v = offeredForNewColor.find((v) => v.size?.name === size)
+        const stock = v ? Number(v.inventory?.quantity ?? v.quantity ?? 0) : 0
+        setQuantity((q) => Math.max(1, Math.min(q, stock || 1, pricing.maxQuantityPerItem)))
+      }
+    }
+  }
+
   const chooseSize = (s: string) => {
     setSize(s)
-    setQuantity((q) => Math.max(1, Math.min(q, stockFor(s), MAX_QUANTITY_PER_ITEM)))
+    if (hasVariants) {
+      const v = activeVariants.find((v) => (v.color?.name === color || !color) && v.size?.name === s)
+      const stock = v ? Number(v.inventory?.quantity ?? v.quantity ?? 0) : 0
+      setQuantity((q) => Math.max(1, Math.min(q, stock || 1, pricing.maxQuantityPerItem)))
+    } else {
+      setQuantity((q) => Math.max(1, Math.min(q, stockFor(s), pricing.maxQuantityPerItem)))
+    }
   }
-  const maxQuantity = Math.min(MAX_QUANTITY_PER_ITEM, product.sizes.length ? stockFor(size) : Infinity)
-  const available = product.sizes.length ? sizeInStock(size) : product.available
-  const lowStock = Number.isFinite(stockFor(size)) && stockFor(size) > 0 && stockFor(size) <= 3
+
+  const currentVariantStock = hasVariants
+    ? (selectedVariant ? Number(selectedVariant.inventory?.quantity ?? selectedVariant.quantity ?? 0) : 0)
+    : stockFor(size)
+
+  const isOffered = hasVariants ? !!selectedVariant : true
+  // TD-12 12.4: Availability determined strictly using variant-level inventory
+  const available = hasVariants
+    ? (isOffered && currentVariantStock > 0)
+    : (product.sizes.length ? sizeInStock(size) : product.available)
+
+  const maxQuantity = Math.min(
+    pricing.maxQuantityPerItem,
+    hasVariants
+      ? (isOffered ? currentVariantStock : 0)
+      : (product.sizes.length ? stockFor(size) : Infinity),
+  )
+
+  const lowStock = isOffered && currentVariantStock > 0 && currentVariantStock <= 3
 
   const line = {
     productId: product.id,
+    variantId: selectedVariant?.id,
+    sku: selectedVariant?.sku,
     name: product.name,
     image: product.images[0],
     price,
@@ -85,6 +172,7 @@ export default function ProductPage() {
   }
 
   const addToCart = () => {
+    if (hasVariants && !selectedVariant) return
     addLine(line)
     openCart()
   }
@@ -180,16 +268,16 @@ export default function ProductPage() {
 
             <p className="text-shreem-gray leading-relaxed mb-8">{product.description}</p>
 
-            {product.colors.length > 0 && (
+            {displayColors.length > 0 && (
               <div className="mb-6">
                 <h3 className="text-sm font-medium mb-3">
                   Color: <span className="text-shreem-gray">{color}</span>
                 </h3>
                 <div className="flex flex-wrap gap-3">
-                  {product.colors.map((c) => (
+                  {displayColors.map((c) => (
                     <button
                       key={c}
-                      onClick={() => setColor(c)}
+                      onClick={() => handleColorChange(c)}
                       className={`px-4 py-2 rounded-full text-sm font-medium border-2 transition-all duration-300 ${
                         color === c ? 'border-shreem-black bg-shreem-black text-white' : 'border-shreem-black/10 hover:border-shreem-black/30'
                       }`}
@@ -201,7 +289,7 @@ export default function ProductPage() {
               </div>
             )}
 
-            {product.sizes.length > 0 && (
+            {displaySizes.length > 0 && (
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-sm font-medium">
@@ -212,17 +300,23 @@ export default function ProductPage() {
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {product.sizes.map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => chooseSize(s)}
-                      className={`min-w-12 h-12 px-3 rounded-lg text-sm font-medium border-2 transition-all duration-300 ${
-                        size === s ? 'border-shreem-black bg-shreem-black text-white' : 'border-shreem-black/10 hover:border-shreem-black/30'
-                      } ${sizeInStock(s) ? '' : 'line-through opacity-50'}`}
-                    >
-                      {s}
-                    </button>
-                  ))}
+                  {displaySizes.map((s) => {
+                    const offered = sizeIsOffered(s)
+                    const inStock = sizeInStock(s)
+                    return (
+                      <button
+                        key={s}
+                        onClick={() => chooseSize(s)}
+                        disabled={!offered}
+                        className={`min-w-12 h-12 px-3 rounded-lg text-sm font-medium border-2 transition-all duration-300 ${
+                          size === s ? 'border-shreem-black bg-shreem-black text-white' : 'border-shreem-black/10 hover:border-shreem-black/30'
+                        } ${!offered ? 'line-through opacity-25 cursor-not-allowed' : !inStock ? 'line-through opacity-50' : ''}`}
+                        title={!offered ? 'Combination not offered' : !inStock ? 'Out of stock' : undefined}
+                      >
+                        {s}
+                      </button>
+                    )
+                  })}
                 </div>
                 <SizeGuideModal
                   open={sizeGuideOpen}
@@ -233,7 +327,7 @@ export default function ProductPage() {
                     price: formatAmount(shown.price),
                     originalPrice: shown.originalPrice ? formatAmount(shown.originalPrice) : undefined,
                   }}
-                  sizes={product.sizes}
+                  sizes={displaySizes}
                   selected={size}
                   onSelect={chooseSize}
                   isAvailable={sizeInStock}
@@ -258,13 +352,13 @@ export default function ProductPage() {
                   +
                 </button>
               </div>
-              {lowStock && <p className="text-sm text-red-600 mt-2">Only {stockFor(size)} left in this size</p>}
+              {lowStock && <p className="text-sm text-red-600 mt-2">Only {currentVariantStock} left in this size</p>}
             </div>
 
             <div className="flex flex-col sm:flex-row gap-4 mb-4">
               <button onClick={addToCart} disabled={!available} className="flex-1 btn-primary gap-2 disabled:opacity-50 disabled:pointer-events-none">
                 <ShoppingBag className="w-5 h-5" />
-                {available ? 'Add to Cart' : 'Sold Out'}
+                {!isOffered ? 'Unavailable' : available ? 'Add to Cart' : 'Sold Out'}
               </button>
               <button
                 onClick={share}
@@ -277,6 +371,7 @@ export default function ProductPage() {
             <button
               onClick={() =>
                 requireAuth('to buy now', () => {
+                  if (hasVariants && !selectedVariant) return
                   addLine(line)
                   navigate('/checkout')
                 })
@@ -291,7 +386,7 @@ export default function ProductPage() {
             <div className="grid grid-cols-3 gap-4 py-6 border-t border-shreem-black/10">
               <div className="text-center">
                 <Truck className="w-6 h-6 mx-auto mb-2 text-shreem-gold" />
-                <p className="text-xs text-shreem-gray">Free shipping over {formatPrice(site.freeShippingAbove)}</p>
+                <p className="text-xs text-shreem-gray">Free shipping over {formatPrice(pricing.freeShippingAbove)}</p>
               </div>
               <div className="text-center">
                 <RefreshCcw className="w-6 h-6 mx-auto mb-2 text-shreem-gold" />

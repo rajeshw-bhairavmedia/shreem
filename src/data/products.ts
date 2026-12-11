@@ -1,4 +1,4 @@
-import type { Product } from '../types'
+import type { Product, ProductVariant } from '../types'
 
 // Local catalog, used until a Shopify store is connected (see README).
 export const localProducts: Product[] = [
@@ -108,6 +108,52 @@ export const localProducts: Product[] = [
     available: true,
   },
 ]
+
+function toCode(s: string): string {
+  return s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'STD'
+}
+
+for (let idx = 0; idx < localProducts.length; idx++) {
+  const p = localProducts[idx]
+  const pCode = `PRD${String(idx + 1).padStart(5, '0')}`
+  p.productCode = pCode
+  const variants: ProductVariant[] = []
+  for (const cName of p.colors) {
+    const cCode = toCode(cName)
+    for (const sName of p.sizes) {
+      const sCode = toCode(sName)
+      const varId = `var-${p.id}-${cCode.toLowerCase()}-${sCode.toLowerCase()}`
+      variants.push({
+        id: varId,
+        productId: p.id,
+        colorId: `col-${cCode}`,
+        sizeId: `siz-${sCode}`,
+        sku: `${pCode}-${cCode}-${sCode}`,
+        isActive: true,
+        sortOrder: variants.length,
+        color: {
+          id: `col-${cCode}`,
+          name: cName,
+          code: cCode,
+          hexCode: '#888888',
+          isActive: true,
+        },
+        size: {
+          id: `siz-${sCode}`,
+          name: sName,
+          code: sCode,
+          isActive: true,
+        },
+        inventory: {
+          variantId: varId,
+          quantity: 10,
+        },
+        quantity: 10,
+      })
+    }
+  }
+  p.variants = variants
+}
 
 // Product URLs on the previous site used numeric IDs (/product/3).
 export const legacyProductIds: Record<string, string> = {

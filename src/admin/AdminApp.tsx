@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
-import { LayoutDashboard, LogOut, Menu, MessageSquareText, Package, ShoppingBasket, ShoppingCart, Store, TicketPercent, Users, X } from 'lucide-react'
+import { LayoutDashboard, LogOut, Menu, MessageSquareText, Package, Palette, ShoppingBasket, ShoppingCart, Store, TicketPercent, Users, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { supabase, supabaseEnabled } from '../lib/supabase'
@@ -9,6 +9,7 @@ import DashboardPage from './DashboardPage'
 import DiscountsPage from './DiscountsPage'
 import InvoicePage from './InvoicePage'
 import LoginPage from './LoginPage'
+import MasterDataPage from './MasterDataPage'
 import OrderDetailPage from './OrderDetailPage'
 import OrdersPage from './OrdersPage'
 import ProductFormPage from './ProductFormPage'
@@ -89,6 +90,7 @@ export default function AdminApp() {
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/new" element={<ProductFormPage />} />
         <Route path="products/:id" element={<ProductFormPage />} />
+        <Route path="masters" element={<MasterDataPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>
     </Routes>
@@ -102,6 +104,7 @@ const navGroups = [
       { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
       { to: '/admin/orders', label: 'Orders', icon: ShoppingCart, badge: 'toShip' as const },
       { to: '/admin/products', label: 'Products', icon: Package },
+      { to: '/admin/masters', label: 'Colors & Sizes', icon: Palette },
       { to: '/admin/customers', label: 'Customers', icon: Users },
     ],
   },

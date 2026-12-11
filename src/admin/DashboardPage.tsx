@@ -2,7 +2,7 @@ import { AlertTriangle, ArrowRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Order } from '../../shared/store'
-import { supabase, type ProductRow } from '../lib/supabase'
+import { supabase } from '../lib/supabase'
 import { formatPrice } from '../lib/utils'
 import { StatusBadge, card, formatDate } from './shared'
 
@@ -13,12 +13,29 @@ const BAR_HOVER = '#9C7026'
 
 type PaidOrder = Pick<Order, 'id' | 'order_number' | 'status' | 'customer_name' | 'total' | 'items' | 'paid_at' | 'created_at'>
 
+interface DashboardProductRow {
+  id: string
+  name: string
+  is_active: boolean
+  sizes?: string[]
+  stock?: Record<string, number>
+  variants?: {
+    id: string
+    sku: string
+    is_active: boolean
+    color?: { code: string; name: string } | { code: string; name: string }[] | null
+    size?: { code: string; name: string } | { code: string; name: string }[] | null
+    inventory?: { quantity: number } | { quantity: number }[]
+  }[]
+}
+
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 
 export default function DashboardPage() {
   const [orders, setOrders] = useState<PaidOrder[] | null>(null)
   const [toShip, setToShip] = useState(0)
   const [lowStock, setLowStock] = useState<{ id: string; name: string; sizes: string }[]>([])
+  const [totalVariantStock, setTotalVariantStock] = useState<number | null>(null)
   const [hover, setHover] = useState<number | null>(null)
 
   useEffect(() => {
@@ -40,20 +57,49 @@ export default function DashboardPage() {
       .eq('status', 'paid')
       .then(({ count }) => setToShip(count ?? 0))
 
+    // Derive inventory and low-stock alerts authoritatively from variant_inventory (TD-15 15.2, TD-08 8.1)
     supabase
       .from('products')
-      .select('id, name, sizes, stock, is_active')
+      .select('id, name, is_active, variants:product_variants(id, sku, is_active, color:colors(code, name), size:sizes(code, name), inventory:variant_inventory(quantity))')
       .eq('is_active', true)
       .then(({ data }) => {
-        const rows = (data as Pick<ProductRow, 'id' | 'name' | 'sizes' | 'stock'>[]) ?? []
-        setLowStock(
-          rows
-            .map((p) => {
-              const low = p.sizes.filter((s) => typeof p.stock[s] === 'number' && p.stock[s] <= 3)
-              return { id: p.id, name: p.name, sizes: low.map((s) => `${s}: ${p.stock[s]}`).join(' · ') }
-            })
-            .filter((p) => p.sizes),
-        )
+        const rows = (data as unknown as DashboardProductRow[]) ?? []
+        let totalUnits = 0
+        const lowItems: { id: string; name: string; sizes: string }[] = []
+
+        for (const p of rows) {
+          if (p.variants && p.variants.length > 0) {
+            const activeVariants = p.variants.filter((v) => v.is_active)
+            const lowVariants: string[] = []
+            for (const v of activeVariants) {
+              const inv = Array.isArray(v.inventory) ? v.inventory[0] : v.inventory
+              const qty = Number(inv?.quantity ?? 0)
+              totalUnits += qty
+
+              if (qty <= 3) {
+                const sObj = Array.isArray(v.size) ? v.size[0] : v.size
+                const cObj = Array.isArray(v.color) ? v.color[0] : v.color
+                const sName = sObj?.code || sObj?.name || 'OS'
+                const cCode = cObj?.code ? ` (${cObj.code})` : ''
+                lowVariants.push(`${sName}${cCode}: ${qty}`)
+              }
+            }
+            if (lowVariants.length > 0) {
+              lowItems.push({ id: p.id, name: p.name, sizes: lowVariants.join(' · ') })
+            }
+          } else {
+            // Fallback for unmigrated legacy products without configured variants
+            const sizesArr = p.sizes || []
+            const stockMap = p.stock || {}
+            const low = sizesArr.filter((s) => typeof stockMap[s] === 'number' && stockMap[s] <= 3)
+            if (low.length > 0) {
+              lowItems.push({ id: p.id, name: p.name, sizes: low.map((s) => `${s}: ${stockMap[s]}`).join(' · ') })
+            }
+          }
+        }
+
+        setLowStock(lowItems)
+        setTotalVariantStock(totalUnits)
       })
   }, [])
 
@@ -202,9 +248,14 @@ export default function DashboardPage() {
         </section>
 
         <section className={`${card} p-5`}>
-          <h2 className="font-semibold mb-3 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-600" /> Low stock
-          </h2>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-semibold flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600" /> Low stock
+            </h2>
+            {totalVariantStock !== null && (
+              <span className="text-xs text-shreem-gray">{totalVariantStock} units in stock</span>
+            )}
+          </div>
           {lowStock.length ? (
             <ul className="divide-y divide-shreem-black/5 text-sm">
               {lowStock.map((p) => (
@@ -215,7 +266,7 @@ export default function DashboardPage() {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-shreem-gray">All sizes have more than 3 in stock.</p>
+            <p className="text-sm text-shreem-gray">All variants have more than 3 in stock.</p>
           )}
         </section>
 

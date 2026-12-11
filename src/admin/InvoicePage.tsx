@@ -1,8 +1,9 @@
 import { ArrowLeft, Printer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { gstRateFor, type Order } from '../../shared/store'
+import type { Order } from '../../shared/store'
 import { site } from '../config/site'
+import { gstRateFor, usePricing, type PricingConfig } from '../lib/pricing'
 import { supabase } from '../lib/supabase'
 
 const money = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -22,14 +23,14 @@ interface InvoiceLine {
  * spread across items in proportion to their value; shipping is taxed at the
  * highest item rate (charged together with the goods).
  */
-function buildInvoice(o: Order) {
+function buildInvoice(o: Order, pricing: PricingConfig) {
   let remainingDiscount = o.discount
   const lines: InvoiceLine[] = o.items.map((item, i) => {
     const gross = item.price * item.quantity
     const share = i === o.items.length - 1 ? remainingDiscount : Math.round((o.discount * gross) / o.subtotal)
     remainingDiscount -= share
     const value = gross - share
-    const rate = gstRateFor(value / item.quantity)
+    const rate = gstRateFor(value / item.quantity, pricing)
     const taxable = value / (1 + rate / 100)
     return {
       description: `${item.name}${item.size || item.color ? ` (${[item.size, item.color].filter(Boolean).join(', ')})` : ''}`,
@@ -60,6 +61,7 @@ export default function InvoicePage() {
   const { id } = useParams()
   const [order, setOrder] = useState<Order | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const { config: pricing, source: pricingSource, loading: pricingLoading } = usePricing()
 
   useEffect(() => {
     supabase
@@ -71,12 +73,19 @@ export default function InvoicePage() {
   }, [id])
 
   if (error) return <p className="text-red-600 text-sm">{error}</p>
-  if (!order) return <p className="text-shreem-gray text-sm">Loading…</p>
+  if (!order || pricingLoading) return <p className="text-shreem-gray text-sm">Loading…</p>
+  if (pricingSource === 'estimated') {
+    return (
+      <p className="text-red-600 text-sm">
+        Could not load authoritative GST rates from the backend. Please retry when the API is reachable before issuing this invoice.
+      </p>
+    )
+  }
   if (!order.invoice_number) {
     return <p className="text-shreem-gray text-sm">No invoice: this order hasn't been paid.</p>
   }
 
-  const inv = buildInvoice(order)
+  const inv = buildInvoice(order, pricing)
   const a = order.address
   const b = site.business
 
